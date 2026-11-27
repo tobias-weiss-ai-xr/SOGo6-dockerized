@@ -163,6 +163,14 @@ deploy/stalwart-post-upgrade.sh                        # converges the registry 
   images (LDAP directory, default auth, domain, `imap` :143 listener, plain-text
   IMAP for sogo6-server, stdout logging, baked Web UI). Re-run it after every
   image or store change.
+* **Outgoing mail from sogo6-server goes through Stalwart's authenticated
+  `submissions` listener** (implicit TLS :465, `AUTH PLAIN` as the logged-in
+  user). Port 25 is the MX listener and offers no AUTH — mail handed over there
+  unauthenticated fails SPF/DMARC for the sender's own domain and is classified
+  straight into Junk Mail. Set it once per sogo6-server database (default domain
+  settings; every domain without overrides inherits them):
+  `python3 deploy/sogo6-outgoing-smtp.py <admin-user> <admin-pass> --apply`
+  (admin API only, no restart; idempotent and verified by read-back).
 
 ## Features
 
