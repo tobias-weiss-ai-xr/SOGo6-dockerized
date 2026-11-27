@@ -59,7 +59,7 @@ done
 if [ "$BAKED_WEBUI" = "auto" ]; then
   if docker exec "$CTR" sh -c 'test -f /opt/stalwart/webui.zip' 2>/dev/null; then BAKED_WEBUI=1; else BAKED_WEBUI=0; fi
 fi
-python3 - "$CTR" "$ADMIN" "$DOMAIN" "$LDAP_URL" "$LDAP_BASE_DN" "$LDAP_BIND_DN" "$LDAP_BIND_SECRET_ENV" "$LOG_STDOUT" "$BAKED_WEBUI" <<'PY'
+python3 - "$CTR" "$ADMIN" "$DOMAIN" "$LDAP_URL" "$LDAP_BASE_DN" "$LDAP_BIND_DN" "$LDAP_BIND_SECRET_ENV" "$LOG_STDOUT" "$BAKED_WEBUI" <<'PY' || rc=$?
 import json
 import subprocess
 import sys
@@ -204,16 +204,24 @@ if baked_webui == "1":
 
 if not changed:
     print("Registry already converged.")
+sys.exit(3 if changed else 0)  # 3 = registry changed -> the server must be restarted
 PY
 
-# ── Restart so listeners/auth pick up the registry, then verify ───────────────
-echo "Restarting $CTR ..."
-docker restart "$CTR" >/dev/null
-for _ in $(seq 1 30); do
-  h=$(docker inspect "$CTR" --format '{{.State.Health.Status}}' 2>/dev/null || echo "?")
-  [ "$h" = "healthy" ] && break
-  sleep 3
-done
+# ── Restart so listeners/auth pick up the registry (only if something changed),
+#    then verify ──────────────────────────────────────────────────────────────
+case "${rc:-0}" in
+  3)
+    echo "Restarting $CTR ..."
+    docker restart "$CTR" >/dev/null
+    for _ in $(seq 1 30); do
+      h=$(docker inspect "$CTR" --format '{{.State.Health.Status}}' 2>/dev/null || echo "?")
+      [ "$h" = "healthy" ] && break
+      sleep 3
+    done
+    ;;
+  0) echo "No registry changes — restart skipped." ;;
+  *) echo "FATAL: registry convergence failed (rc=$rc)"; exit "$rc" ;;
+esac
 docker inspect "$CTR" --format 'Health: {{.State.Health.Status}}'
 echo "Verify clear-text IMAP login from the compose network (expect: a1 OK ...):"
 printf 'a1 LOGIN testuser@%s password123\r\na2 LOGOUT\r\n' "$DOMAIN" \
