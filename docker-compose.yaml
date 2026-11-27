@@ -318,9 +318,12 @@ services:
   # Stalwart — IMAP + SMTP + Sieve mail server
   sogo6-stalwart:
     profiles: ["mail-stalwart"]
-    # stalwart-rewrite fork (AGPL, auto-provisions default IMAP folders) via
-    # ghcr; falls back to stock upstream. Set STALWART_IMAGE in .env to switch.
-    image: ${STALWART_IMAGE:-stalwartlabs/stalwart:${STALWART_VERSION:-latest}}
+    # Stock upstream, PINNED (floating `latest` broke vhrz2392: 0.16.19 -> 0.16.21
+    # drifted the registry defaults). Override STALWART_IMAGE in .env to use the
+    # stalwart-rewrite fork (ghcr.io/tobias-weiss-ai-xr/stalwart-rewrite:<sha>).
+    # ⚠️ The 0.16 binary does NOT read config*.toml — the live config is the registry
+    # in the data volume; after an image/store change run deploy/stalwart-post-upgrade.sh.
+    image: ${STALWART_IMAGE:-stalwartlabs/stalwart:${STALWART_VERSION:-v0.16.21}}
     restart: unless-stopped
     container_name: sogo6-stalwart
     depends_on:

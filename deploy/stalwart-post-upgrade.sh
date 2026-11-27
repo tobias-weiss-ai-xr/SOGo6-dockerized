@@ -1,13 +1,21 @@
 #!/usr/bin/env bash
-# One-time fixes for the stalwart-rewrite (0.16.21) registry migration.
+# Idempotent registry repairs for sogo6-stalwart, applied via the JMAP API.
 #
-# Migrating a 0.16.18 data dir to the rewrite drops two registry objects that
-# LDAP auth depends on, and mangles the login filter placeholder:
+# Why this exists: Stalwart 0.16 keeps its whole server config in the registry
+# (the data.db store), NOT in the mounted config*.toml — the stock 0.16.21 binary
+# has no TOML parser, so a rebuilt/migrated store silently loses settings.
+# Two failure modes seen on vhrz2392:
+#
+# A) 0.16.18 -> 0.16.21 migration drops/mangles the LDAP auth objects:
 #   1. the Authentication singleton (default auth directory) is gone
-#   2. the login Domain object (e.g. example.org) is gone  → "Domain not found"
-#   3. filterLogin placeholders {username} become literal "?"               → bind never matches
-# This script repairs all three via the JMAP registry API. Idempotent — safe
-# to re-run. Requires: container running, STALWART_RECOVERY_ADMIN creds.
+#   2. the login Domain object (e.g. example.org) is gone  -> "Domain not found"
+#   3. filterLogin placeholders {username} become literal "?"           -> bind never matches
+# B) Imap.allowPlainTextAuth defaults to false: sogo6-server talks to Stalwart
+#   over clear-text IMAP inside the compose network (sogo6-stalwart:143), so
+#   every login fails with "NO LOGIN is disabled on the clear-text port."
+#
+# This script repairs all of the above. Safe to re-run.
+# Requires: container running, STALWART_RECOVERY_ADMIN creds.
 #
 # Usage: [STALWART_DOMAIN=<real login domain>] STALWART_RECOVERY_ADMIN=... ./deploy/stalwart-post-upgrade.sh
 # ⚠️ STALWART_DOMAIN must match the host's ACTUAL user domain (vhrz2392:
@@ -40,8 +48,22 @@ echo "Domain ensured: $DOMAIN"
 jmap "{\"using\":[\"urn:ietf:params:jmap:core\",\"urn:stalwart:jmap\"],\"methodCalls\":[[\"x:Directory/set\",{\"accountId\":\"0\",\"update\":{\"$DIR_ID\":{\"filterLogin\":\"(|(uid={username})(mail={username}))\"}}},\"c1\"]]}" >/dev/null
 echo "filterLogin restored"
 
+# 4. Clear-text IMAP auth: sogo6-server -> sogo6-stalwart:143 is unencrypted by
+#    design (private compose network); with the default (false) IMAP answers
+#    "NO LOGIN is disabled on the clear-text port." and SOGo mail is down.
+IMAP_PLAIN=$(jmap "{\"using\":[\"urn:ietf:params:jmap:core\",\"urn:stalwart:jmap\"],\"methodCalls\":[[\"x:Imap/get\",{\"accountId\":\"0\",\"ids\":[\"singleton\"]},\"c1\"]]}" \
+  | grep -o '"allowPlainTextAuth":[a-z]*' | head -1 | cut -d: -f2 || true)
+if [ "$IMAP_PLAIN" != "true" ]; then
+  jmap "{\"using\":[\"urn:ietf:params:jmap:core\",\"urn:stalwart:jmap\"],\"methodCalls\":[[\"x:Imap/set\",{\"accountId\":\"0\",\"update\":{\"singleton\":{\"allowPlainTextAuth\":true}}},\"c1\"]]}" >/dev/null
+  echo "Imap.allowPlainTextAuth: ${IMAP_PLAIN:-unset} -> true"
+else
+  echo "Imap.allowPlainTextAuth already true"
+fi
+
 echo "Restarting $CTR ..."
 docker restart "$CTR" >/dev/null
 sleep 10
 docker inspect "$CTR" --format 'Health: {{.State.Health.Status}}'
-echo "Verify: (printf 'a LOGIN user@%s pw\r\nb LIST \"\" \"*\"\r\n' \"$DOMAIN\") | openssl s_client -connect 127.0.0.1:20993 -quiet" # IMAPS port per compose
+echo "Verify clear-text IMAP login from the compose network (expect: a OK ... Authentication successful):"
+echo "  (printf 'a LOGIN testuser@%s password123\r\nb LOGOUT\r\n' \"$DOMAIN\") | docker exec -i sogo6-server bash -c 'exec 3<>/dev/tcp/sogo6-stalwart/143; cat <&3 & cat >&3; wait'"
+echo "Verify IMAPS: (printf 'a LOGIN user@%s pw\r\nb LIST \"\" \"*\"\r\n' "$DOMAIN") | openssl s_client -connect 127.0.0.1:20993 -quiet" # IMAPS port per compose
