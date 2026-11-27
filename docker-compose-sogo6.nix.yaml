@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Prebuilt Nix images for the app services (deploy/nix/README.md). Load this
+# file LAST so it replaces the Dockerfile builds and the image tags:
+#
+#   COMPOSE_FILE=docker-compose.yaml[:<host override>]:docker-compose-sogo6.nix.yaml
+#
+# The tags come from .env exactly like STALWART_IMAGE and are produced on the
+# Docker host by `deploy/nix/build.sh <service>`. `build: !reset` removes the
+# `build:` sections of docker-compose.yaml so nothing falls back to a Dockerfile
+# build (which needs base images from a registry); `pull_policy: never` turns a
+# missing image into an immediate, explicit error instead of a pull attempt.
+services:
+  sogo6-ui:
+    image: ${SOGO_UI_IMAGE:?SOGO_UI_IMAGE is not set - build it with deploy/nix/build.sh sogo6-ui and pin the tag in .env}
+    pull_policy: never
+    build: !reset null
+
+  sogo6-mcp:
+    # Loading this file already REQUIRES SOGO_MCP_IMAGE (below), so the
+    # service is part of the project here: without the `agents` profile it would
+    # stay outside every `up`, i.e. never deployed or recreated by gitops.
+    profiles: !reset []
+    image: ${SOGO_MCP_IMAGE:?SOGO_MCP_IMAGE is not set - build it with deploy/nix/build.sh sogo6-mcp and pin the tag in .env}
+    pull_policy: never
+    build: !reset null

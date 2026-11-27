@@ -1,0 +1,3 @@
+# nix-build output links (build.sh keeps them outside the repo by default)
+result
+result-*

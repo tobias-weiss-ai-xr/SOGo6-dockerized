@@ -172,6 +172,21 @@ deploy/stalwart-post-upgrade.sh                        # converges the registry 
   `python3 deploy/sogo6-outgoing-smtp.py <admin-user> <admin-pass> --apply`
   (admin API only, no restart; idempotent and verified by read-back).
 
+### App Images without a Registry (Nix)
+
+`sogo6-ui` and `sogo6-mcp` can be built as **standalone Nix images** instead of
+Dockerfile builds, for hosts that cannot pull base images. Same nixpkgs pin as
+the stalwart-rewrite image, same tag-in-`.env` switch:
+
+```bash
+deploy/nix/build.sh sogo6-ui          # -> loaded: sogo6-ui:<pin>-nix
+# .env:  SOGO_UI_IMAGE=sogo6-ui:<pin>-nix   (SOGO_MCP_IMAGE likewise)
+# COMPOSE_FILE=…:docker-compose-sogo6.nix.yaml          (override file last)
+docker compose up -d --no-build sogo6-ui sogo6-mcp
+```
+
+Details, update procedure (npm lock hash) and rollback: `deploy/nix/README.md`.
+
 ## Features
 
 ### All Roadmap Features Complete

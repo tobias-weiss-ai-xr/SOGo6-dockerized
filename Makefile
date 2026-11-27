@@ -21,6 +21,7 @@ DEV_COMPOSE     := -f docker-compose.dev.yaml
 .PHONY: test test-smoke test-full test-e2e test-dev
 .PHONY: validate-specs validate-links spec-check spec-validate
 .PHONY: typecheck sbom translations verify-dev
+.PHONY: nix-ui nix-mcp
 .PHONY: validate-specs validate-links spec-check spec-validate
 .PHONY: shell shell-ui shell-db shell-redis shell-ldap
 .PHONY: help
@@ -46,6 +47,14 @@ test-throttles:
 	docker run --rm -i --network sogo6_sogo6-net -e STALWART_SECRET python:3.12-alpine python - --test-stack < sogo6/scripts/raise-mail-throttles.py
 	docker restart sogo6-stalwart
 	@echo "Throttles raised + stalwart restarted."
+
+# ── Nix images (registry-less hosts; deploy/nix/README.md) ───────
+# Build + load on the Docker host, then pin the printed tag in .env.
+nix-ui:
+	deploy/nix/build.sh sogo6-ui
+
+nix-mcp:
+	deploy/nix/build.sh sogo6-mcp
 
 # ── Production Stack ─────────────────────────────────────────────
 build:
