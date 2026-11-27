@@ -139,6 +139,31 @@ bash sogo6/scripts/init-sogo6.sh
 
 ⚠️ **Important**: Always `docker compose down -v` when switching — the process.conf is mounted read-only into the container. Only enable ONE database profile at a time.
 
+### Mail Server Image (Stalwart)
+
+`mail-stalwart` defaults to stock `stalwartlabs/stalwart:v0.16.21`. To run the AGPL
+**stalwart-rewrite fork (1.2.0)** instead, build the image from the private fork
+with Nix (`deploy/stalwart-rewrite/image.nix`, see its header) and switch by env
+only — no compose edit needed:
+
+```bash
+docker load < result                                   # stalwart-rewrite:1.2.0-nix
+# .env:
+#   STALWART_IMAGE=stalwart-rewrite:1.2.0-nix
+#   STALWART_CONFIG_JSON=./sogo6/stalwart/config.v12.json   # fresh store data-v12.db
+docker compose --profile mail-stalwart up -d --force-recreate --no-deps sogo6-stalwart
+deploy/stalwart-post-upgrade.sh                        # converges the registry (idempotent)
+```
+
+* The 1.x fork **refuses pre-1.0 stores** (schema gate), hence the fresh DB in the
+  same volume; the 0.16 `data.db` is left untouched. **Rollback** = remove both
+  env lines (or set them back) and recreate the container.
+* The server config lives in the registry (JMAP API), not in a TOML/JSON file;
+  `deploy/stalwart-post-upgrade.sh` is the single convergence tool for both
+  images (LDAP directory, default auth, domain, `imap` :143 listener, plain-text
+  IMAP for sogo6-server, stdout logging, baked Web UI). Re-run it after every
+  image or store change.
+
 ## Features
 
 ### All Roadmap Features Complete

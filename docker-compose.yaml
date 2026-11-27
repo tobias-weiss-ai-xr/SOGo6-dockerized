@@ -320,9 +320,17 @@ services:
     profiles: ["mail-stalwart"]
     # Stock upstream, PINNED (floating `latest` broke vhrz2392: 0.16.19 -> 0.16.21
     # drifted the registry defaults). Override STALWART_IMAGE in .env to use the
-    # stalwart-rewrite fork (ghcr.io/tobias-weiss-ai-xr/stalwart-rewrite:<sha>).
+    # AGPL stalwart-rewrite fork, built from source with Nix:
+    #   nix-build deploy/stalwart-rewrite/image.nix --argstr src <fork-tree>
+    #   docker load < result          -> stalwart-rewrite:1.2.0-nix
     # ⚠️ The 0.16 binary does NOT read config*.toml — the live config is the registry
     # in the data volume; after an image/store change run deploy/stalwart-post-upgrade.sh.
+    # ⚠️ 1.x (the stalwart-rewrite fork) REFUSES pre-1.0 data stores (schema gate in
+    # main.rs). To switch, point the store at a fresh DB in the same volume:
+    #   STALWART_IMAGE=stalwart-rewrite:1.2.0-nix
+    #   STALWART_CONFIG_JSON=./sogo6/stalwart/config.v12.json   (data-v12.db)
+    # then run deploy/stalwart-post-upgrade.sh (bootstraps LDAP dir, domain, imap
+    # listener, plain-text IMAP). The 0.16 data.db stays untouched for rollback.
     image: ${STALWART_IMAGE:-stalwartlabs/stalwart:${STALWART_VERSION:-v0.16.21}}
     restart: unless-stopped
     container_name: sogo6-stalwart
@@ -342,7 +350,7 @@ services:
       STALWART_RELAY_PASSWORD: ${STALWART_RELAY_PASSWORD:-}
     volumes:
       - sogo6-stalwart-data:/var/lib/stalwart
-      - ./sogo6/stalwart/config.json:/etc/stalwart/config.json:ro
+      - ${STALWART_CONFIG_JSON:-./sogo6/stalwart/config.json}:/etc/stalwart/config.json:ro
       # Default to the hardened local/demo config (config.test.toml): it matches
       # the demo LDAP seed (dc=example,dc=org) and delivers only locally (no
       # external relay). Production / real-sending deployments MUST set

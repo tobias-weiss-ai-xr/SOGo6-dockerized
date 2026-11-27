@@ -1,0 +1,4 @@
+# Build inputs/outputs of image.nix — never commit (extracted fork tree is private)
+src/
+result
+result-*
