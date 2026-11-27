@@ -321,13 +321,13 @@ services:
     # Stock upstream, PINNED (floating `latest` broke vhrz2392: 0.16.19 -> 0.16.21
     # drifted the registry defaults). Override STALWART_IMAGE in .env to use the
     # AGPL stalwart-rewrite fork, built from source with Nix:
-    #   nix-build deploy/stalwart-rewrite/image.nix --argstr src <fork-tree>
-    #   docker load < result          -> stalwart-rewrite:1.2.0-nix
+    #   cp deploy/stalwart-rewrite/image.nix <dir>/ && nix-build <dir>/image.nix   (src = <dir>/src)
+    #   docker load < result          -> stalwart-rewrite:1.2.1-nix
     # ⚠️ The 0.16 binary does NOT read config*.toml — the live config is the registry
     # in the data volume; after an image/store change run deploy/stalwart-post-upgrade.sh.
     # ⚠️ 1.x (the stalwart-rewrite fork) REFUSES pre-1.0 data stores (schema gate in
     # main.rs). To switch, point the store at a fresh DB in the same volume:
-    #   STALWART_IMAGE=stalwart-rewrite:1.2.0-nix
+    #   STALWART_IMAGE=stalwart-rewrite:1.2.1-nix
     #   STALWART_CONFIG_JSON=./sogo6/stalwart/config.v12.json   (data-v12.db)
     # then run deploy/stalwart-post-upgrade.sh (bootstraps LDAP dir, domain, imap
     # listener, plain-text IMAP). The 0.16 data.db stays untouched for rollback.

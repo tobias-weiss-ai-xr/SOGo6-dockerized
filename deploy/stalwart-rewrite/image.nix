@@ -14,17 +14,20 @@
 # Build (needs a checkout of the PRIVATE fork, so the source is passed as a path):
 #
 #   git -C ~/git/stalwart-rewrite archive --format=tar.gz -o /tmp/srw.tar.gz <rev>
-#   mkdir -p /tmp/srw-src && tar -xzf /tmp/srw.tar.gz -C /tmp/srw-src
-#   nix-build deploy/stalwart-rewrite/image.nix --argstr src /tmp/srw-src   # -> ./result
+#   mkdir -p src && tar -xzf /tmp/srw.tar.gz -C src
+#   cp deploy/stalwart-rewrite/image.nix . && nix-build image.nix --cores 12  # -> ./result
+#   (src must be a Nix PATH value (default ./src) so it is copied into the store;
+#   --argstr would hand the builder a plain string and the nixbld user cannot
+#   read a home directory.)
 #   docker load < result                                            # stalwart-rewrite:<tag>
 #
 # Cold build measured on vhrz2392 (12 jobs): ~20 min, peak ~8.5 GiB RSS for the
 # largest rustc. Without the next-solver RUSTFLAGS below the build never ends.
 {
-  # Path to an extracted fork tree (no .git). Pinned rev: rebase-v1.2.0 + the
-  # Cargo.lock fix (side branch lockfix-v1.2.0, upstream v1.2.0 lock re-resolved).
+  # Path to an extracted fork tree (no .git). Pinned rev: branch rebase-v1.2.1 =
+  # fork merged with upstream tag v1.2.1 (incl. the Cargo.lock fix).
   src ? ./src,
-  version ? "1.2.0",
+  version ? "1.2.1",
   tag ? "${version}-nix",
   name ? "stalwart-rewrite",
   # Same feature set as the retired classic fork image / openedusuite recipe:
@@ -32,7 +35,7 @@
   buildFeatures ? [ "sqlite" "postgres" "rocks" "redis" ],
   buildJobs ? 12,
   # FOD hash of the vendored crate dir (depends on Cargo.lock only).
-  cargoHash ? "sha256-Et+SjzSBCf0GdXwM/XObqMoExB3PQkYqZ7pQeqAKJkk=",
+  cargoHash ? "sha256-9I+/GV/JTP58X+4TI4T6eTgP1eGO41UQAOhm5yATVWo=",
 }:
 
 let

@@ -142,14 +142,14 @@ bash sogo6/scripts/init-sogo6.sh
 ### Mail Server Image (Stalwart)
 
 `mail-stalwart` defaults to stock `stalwartlabs/stalwart:v0.16.21`. To run the AGPL
-**stalwart-rewrite fork (1.2.0)** instead, build the image from the private fork
+**stalwart-rewrite fork (1.2.1)** instead, build the image from the private fork
 with Nix (`deploy/stalwart-rewrite/image.nix`, see its header) and switch by env
 only — no compose edit needed:
 
 ```bash
-docker load < result                                   # stalwart-rewrite:1.2.0-nix
+docker load < result                                   # stalwart-rewrite:1.2.1-nix
 # .env:
-#   STALWART_IMAGE=stalwart-rewrite:1.2.0-nix
+#   STALWART_IMAGE=stalwart-rewrite:1.2.1-nix
 #   STALWART_CONFIG_JSON=./sogo6/stalwart/config.v12.json   # fresh store data-v12.db
 docker compose --profile mail-stalwart up -d --force-recreate --no-deps sogo6-stalwart
 deploy/stalwart-post-upgrade.sh                        # converges the registry (idempotent)

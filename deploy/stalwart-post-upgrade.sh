@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Idempotent registry bootstrap + repair for sogo6-stalwart, applied via the JMAP API.
 #
-# Why this exists: Stalwart (0.16 stock AND the 1.2.0 stalwart-rewrite fork) keeps
+# Why this exists: Stalwart (0.16 stock AND the 1.2.x stalwart-rewrite fork) keeps
 # its whole server config in the registry (the SQLite store pointed to by
 # /etc/stalwart/config.json) — NOT in the mounted config*.toml. Neither binary
 # has a TOML parser, so a rebuilt/migrated/new store silently loses every setting.
@@ -11,8 +11,8 @@
 #   1. the Authentication singleton (default auth directory) is gone
 #   2. the login Domain object (e.g. example.org) is gone  -> "Domain not found"
 #   3. filterLogin placeholders {username} become literal "?"           -> bind never matches
-# B) A fresh store (new image line, e.g. the 1.2.0 fork on a new database) has
-#   no LDAP directory at all, and 1.2.0's safe defaults open only
+# B) A fresh store (new image line, e.g. the 1.2.x fork on a new database) has
+#   no LDAP directory at all, and 1.2.x's safe defaults open only
 #   25/465/993/995/4190/443/8080 — no clear-text IMAP 143 (587 was never open).
 # C) Imap.allowPlainTextAuth defaults to false: sogo6-server talks to Stalwart
 #   over clear-text IMAP inside the compose network (sogo6-stalwart:143), so
@@ -48,7 +48,7 @@ BAKED_WEBUI="${STALWART_BAKED_WEBUI:-auto}"
 command -v python3 >/dev/null || { echo "FATAL: python3 is required"; exit 1; }
 docker inspect "$CTR" >/dev/null || { echo "FATAL: container $CTR not found"; exit 1; }
 
-# Wait for the JMAP endpoint (a fresh 1.2.0 store needs a few seconds longer than 0.16).
+# Wait for the JMAP endpoint (a fresh 1.2.x store needs a few seconds longer than 0.16).
 for _ in $(seq 1 40); do
   docker exec "$CTR" curl -sk -o /dev/null https://127.0.0.1:443/.well-known/jmap 2>/dev/null && break
   sleep 3
@@ -129,7 +129,7 @@ else:
         "bindSecret": {"@type": "EnvironmentVariable", "variableName": secret_env},
         "filterLogin": "(|(uid={username})(mail={username}))",
     }})["created"]["ldap"]
-    # 0.16 answers with the bare id string, 1.2.0 with {"id": ...}
+    # 0.16 answers with the bare id string, 1.2.x with {"id": ...}
     dir_id = created["id"] if isinstance(created, dict) else created
     print(f"Directory: {dir_id} (created, bind secret from env ${secret_env})")
     changed = True
@@ -155,12 +155,12 @@ else:
     print(f"Domain already present: {domain}")
 
 # 4. Listeners: sogo6-server needs clear-text IMAP 143 (private compose network).
-#    1.2.0's safe defaults open only 25/465/993/995/4190/443/8080 -> add `imap`,
+#    1.2.x's safe defaults open only 25/465/993/995/4190/443/8080 -> add `imap`,
 #    same definition the 0.16 stock image shipped with (useTls=false).
 listeners = jmap(("NetworkListener", "get", {"ids": None}))["NetworkListener"]["list"]
 wanted = {
     # no implicit-TLS property: its JMAP name differs between lines
-    # (0.16 `tlsImplicit`, 1.2.0 `implicitTls`) and it defaults to false anyway
+    # (0.16 `tlsImplicit`, 1.2.x `implicitTls`) and it defaults to false anyway
     "imap": {"name": "imap", "bind": {"[::]:143": True}, "protocol": "imap",
              "useTls": False},
 }
