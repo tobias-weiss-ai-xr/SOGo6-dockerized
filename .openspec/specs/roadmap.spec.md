@@ -2,11 +2,14 @@
 
 ## Overview
 
-This specification defines all features implemented in the **SOGo6-dockerized** project. It serves as the authoritative source for feature tracking, implementation status, and future planning.
+This specification is the **feature catalogue**: the 76 roadmap items,
+by tier, with their API and UI entry points. "Complete" here means the
+code exists — it is not a statement about test coverage or deployment.
+What is proven in production and what is next is tracked in
+[`docs/guides/ROADMAP.md`](../../docs/guides/ROADMAP.md).
 
-**Status**: 100% Complete (76/76 features)
-**Version**: 1.0.0
-**Last Updated**: 2025-01-XX
+**Status**: 76/76 features implemented
+**Last Updated**: 2026-11-28
 
 ## Legend: Priority Labels
 
@@ -388,4 +391,4 @@ AGPL-3.0 (inherited from upstream SOGo projects)
 
 ---
 
-*This specification is auto-generated from the project's implementation state. Last sync: $(date)*
+*Regenerate the feature tables from the implementation; the living roadmap is `docs/guides/ROADMAP.md`.*

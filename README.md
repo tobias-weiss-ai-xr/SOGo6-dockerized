@@ -192,17 +192,22 @@ Details, update procedure (npm lock hash) and rollback: `deploy/nix/README.md`.
 
 ## Features
 
-### All Roadmap Features Complete
+**In production on vhrz2392**: LDAP auth, mail/calendar/contacts/tasks/
+notes, Stalwart (1.2.x fork) with registry bootstrap, nginx TLS, agent
+action layer (MCP sidecar + UI assistant).
 
-**Foundation**: CalDAV sync, WebAuthn passkeys, Swagger API, Sieve editor, DKIM/DMARC/SPF wizard
+**Shipped with test coverage, not yet operated**: SAML2 federation,
+WebAuthn passkeys, API tokens, S/MIME + PGP, CalDAV/CardDAV sync,
+shared mailboxes + team calendars, resource booking, Sieve editor, DNS
+wizard, audit log, backup, quotas, webhooks, SCIM, JMAP/ActiveSync.
 
-**Groupware**: Mail (send/read/search/filters/vacation/forward/snooze), Calendar (CRUD/iMIP/free-busy/sharing/subscriptions), Contacts (vCard/CardDAV/sharing)
+**Wide but shallow** (API + admin page, no tests, no deployment): the
+verticals (HIPAA, eIDAS, education, non-profit), Matrix chat, helpdesk,
+CRM-light, workflow builder, mobile-app pairing.
 
-**Admin**: System config, domain/rule/user management, DNS wizard, theme/branding, backup, DB migration, audit log, usage quotas, webhooks, approval workflows, helpdesk, CRM-light, workflow builder
-
-**AI/Intelligence**: Smart calendar, spam filter, meeting transcripts, scheduling polls, appointment slots, AI mail assistant (summarize/suggest-reply), **agent action layer** (MCP tools + UI one-click assistant actions)
-
-**Collaboration**: Shared drafts, file sharing, resource booking, collaborative document editing (Collabora)
+The feature catalogue is [`.openspec/specs/roadmap.spec.md`](.openspec/specs/roadmap.spec.md);
+what is actually proven, and what is next, is
+[`docs/guides/ROADMAP.md`](docs/guides/ROADMAP.md).
 
 ## Deployment Options
 
