@@ -16,6 +16,39 @@ if [ -z "${COMPOSE_FILE:-}" ] && [ ! -f docker-compose.yml ] && [ ! -f docker-co
   exit 1
 fi
 
+# Services behind a profile (ldap, db, stalwart, ...) are invisible to a bare
+# `up`: without the profile active compose neither reconciles nor recreates
+# them, so their config changes never reach them. An explicit COMPOSE_PROFILES
+# wins, then the value in .env, else the profiles are derived from the
+# services of this project that actually run.
+activate_profiles() {
+  local explicit="${COMPOSE_PROFILES:-}"
+  if [ -z "$explicit" ] && [ -f .env ]; then
+    explicit=$(grep -E '^COMPOSE_PROFILES=' .env | tail -1 | cut -d= -f2- | tr -d '"'"'"'')
+  fi
+  if [ -n "$explicit" ]; then
+    export COMPOSE_PROFILES="$explicit"
+    return
+  fi
+  local project running base detected="" p only s
+  project="${COMPOSE_PROJECT_NAME:-$(grep -E '^COMPOSE_PROJECT_NAME=' .env 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '"'"'"'')}"
+  project="${project:-$(basename "$PWD")}"
+  running=$(docker ps --filter "label=com.docker.compose.project=$project" \
+              --format '{{.Label "com.docker.compose.service"}}' | sort -u)
+  base=$(docker compose config --services 2>/dev/null | sort)
+  [ -n "$base" ] || return
+  for p in $(docker compose config --profiles 2>/dev/null); do
+    only=$(comm -13 <(printf '%s\n' "$base") <(docker compose --profile "$p" config --services 2>/dev/null | sort))
+    for s in $only; do
+      if printf '%s\n' "$running" | grep -qx "$s"; then
+        detected="${detected:+$detected,}$p"
+        break
+      fi
+    done
+  done
+  export COMPOSE_PROFILES="$detected"
+}
+
 git -c submodule.recurse=false fetch origin "$BRANCH" --quiet
 before=$(git rev-parse --short HEAD)
 after=$(git rev-parse --short FETCH_HEAD)
@@ -39,6 +72,9 @@ done
 echo "$(date -Is) deploying $before -> $after ($(git log -1 --format=%s FETCH_HEAD))"
 git reset --hard "$after"
 git submodule update --init --recursive
+
+activate_profiles
+echo "$(date -Is) profiles: ${COMPOSE_PROFILES:-<none>}"
 
 # nginx.conf is a single-file bind mount: git replaces the inode, so the
 # running container keeps the old file and `up` does not notice the change.
