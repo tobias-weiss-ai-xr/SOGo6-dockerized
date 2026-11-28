@@ -184,6 +184,19 @@ jobs:
           })
           EOF
           export ALS_DIAG_LOG="$RUNNER_TEMP/als-diag.log"
+          # Parent-process trap: the crash happens AFTER "Ran all test suites" in a
+          # non-worker process (worker trap recorded nothing). Raise stackTraceLimit
+          # so the requirer frames above Module._require are printed.
+          cat > /tmp/als-parent.cjs <<'EOF'
+          Error.stackTraceLimit = 100
+          const fs = require('fs'), log = () => process.env.ALS_DIAG_LOG || '/tmp/als-diag.log'
+          process.on('uncaughtException', function (err) {
+            if (err && /AsyncLocalStorage/.test(String(err.message))) {
+              fs.appendFileSync(log(), '\n[ALS-PARENT-UNCAUGHT pid=' + process.pid + ' thread=' + require('worker_threads').threadId + ' ALS=' + typeof globalThis.AsyncLocalStorage + ']\n' + err.stack + '\n')
+            }
+          })
+          EOF
+          export NODE_OPTIONS="--require /tmp/als-parent.cjs"
           set +e
           npx jest --passWithNoTests --maxWorkers=2 --setupFilesAfterEnv="$PWD/jest.setup.ts" --setupFilesAfterEnv=/tmp/als-diag.cjs
           code=$?
