@@ -33,6 +33,11 @@ setup:
 init:
 	bash sogo6/scripts/init-sogo6.sh
 
+hooks:
+	git config core.hooksPath deploy/githooks
+	git -C sogo6-server config core.hooksPath .githooks
+	@echo "hooks enabled: superproject (pre-commit, pre-push) + sogo6-server (pre-commit)"
+
 secrets:
 	bash sogo6/scripts/manage-secrets.sh
 

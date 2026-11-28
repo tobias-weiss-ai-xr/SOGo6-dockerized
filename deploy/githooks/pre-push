@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Superproject pre-push: every submodule pointer in a pushed tip must exist on
+# the submodule's remote - the box checks out the pointers (gitops reset --hard),
+# and a pointer to an unpushed commit breaks that run.
+# Enable: make hooks   (git config core.hooksPath deploy/githooks)
+set -euo pipefail
+
+while read -r _ local_sha _ _; do
+	[ "$local_sha" = 0000000000000000000000000000000000000000 ] && continue # branch delete
+	# The tip's tree is what gets deployed; intermediate commits do not matter.
+	git ls-tree -r "$local_sha" | awk '$2 == "commit" {print $3, $4}' | while read -r sha path; do
+		[ -e "$path/.git" ] || continue
+		if ! git -C "$path" rev-parse -q --verify "$sha^{commit}" >/dev/null 2>&1; then
+			echo "pre-push: $path points at $sha, which is not in your local $path checkout" >&2
+			exit 1
+		fi
+		git -C "$path" fetch -q origin 2>/dev/null || true
+		if ! git -C "$path" branch -r --contains "$sha" 2>/dev/null | grep -q .; then
+			echo "pre-push: $path points at $sha ($(git -C "$path" log -1 --format=%s "$sha" | cut -c1-60))" >&2
+			echo "pre-push: push $path first (cutover order: pin -> commit -> push -> gitops)" >&2
+			exit 1
+		fi
+	done
+done

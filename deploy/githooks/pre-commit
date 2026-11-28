@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Superproject pre-commit: shellcheck on staged scripts; warn when a submodule
+# has changes that this commit does not include (the box deploys the pointers).
+# Enable: make hooks   (git config core.hooksPath deploy/githooks)
+set -euo pipefail
+
+mapfile -t scripts < <(git diff --cached --name-only --diff-filter=ACMR -- '*.sh')
+if [ "${#scripts[@]}" -gt 0 ] && command -v shellcheck >/dev/null 2>&1
+then
+	# the checker reads the working tree; staged-only edits are rare here
+	shellcheck -x "${scripts[@]}"
+fi
+
+git status --porcelain | while read -r state path; do
+	case "$state" in
+	" M"*)
+		if [ -e "$path/.git" ]; then
+			echo "note: submodule $path has changes that are NOT part of this commit" >&2
+		fi ;;
+	esac
+done
