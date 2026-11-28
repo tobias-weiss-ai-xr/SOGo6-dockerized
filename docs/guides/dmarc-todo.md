@@ -185,7 +185,7 @@
   ```yaml
   # In sogo6-server Umgebungsvariablen (docker-compose.yaml):
   SOGO_SMTP_SERVER: sogo6-stalwart
-  SOGO_SMTP_PORT: 20025
+  SOGO_SMTP_PORT: 25   # In-Network-Container-Port (MX); 20025 ist nur der Host-Port
   ```
   ```toml
   # Stalwart: Submission-Port erlaubt authentifiziertes Senden

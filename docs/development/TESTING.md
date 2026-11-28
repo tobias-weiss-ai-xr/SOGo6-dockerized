@@ -444,7 +444,7 @@ import smtplib
 
 
 def test_smtp_connection():
-    with smtplib.SMTP('sogo6-stalwart', port=20025) as server:
+    with smtplib.SMTP('sogo6-stalwart', port=25) as server:  # in-network container port (MX)
         server.ehlo()
         # Continue with login if needed
 ```
