@@ -1,0 +1,18 @@
+# OpenSpec roots in this repository — read by deploy/ci/validate-openspec.sh.
+#
+# One row per root that has (or deliberately had) an OpenSpec tree.
+#   path     relative to the repository root
+#   layout   cli       live OpenSpec CLI root (openspec/config.yaml + changes/);
+#                       `openspec validate --all` MUST pass here
+#            legacy    older flat convention (.openspec/project.spec.md, specs/,
+#                       *.change.md); kept as frozen history, structure-only check
+#            archived  the root used to carry .openspec/ and retired it on
+#                       purpose (moved to archive/openspec/); the check asserts
+#                       the retirement, so a stray .openspec/ cannot creep back
+#   required yes = the layout's marker files must exist; no  = information only
+#
+# path          layout    required
+.               cli       yes
+.               legacy    yes
+sogo6-server    archived  yes
+sogo6-ui        archived  yes
