@@ -270,10 +270,11 @@ Structured JSON logs auto-parsed by Promtail (extracts `request_id`, `user`, `do
 Grafana datasource with `request_id` derived fields for log→trace correlation.
 
 ### Testing
-Backend unit tests live in `sogo6-server/tests/` (296 pytest files);
-frontend tests in `sogo6-ui/src/**/__tests__/` (568 jest files). The
-protocol/feature suite (API, parity, soak) lives in the sibling
-[`SOGo6-testsuite`](../SOGo6-testsuite) repo (`bin/sg`).
+Backend unit tests live in `sogo6-server/tests/`; frontend tests in
+`sogo6-ui/src/**/__tests__/` (jest). The protocol/feature suite (API,
+parity, soak) lives in the sibling
+[`SOGo6-testsuite`](https://github.com/tobias-weiss-ai-xr/SOGo6-testsuite) repo (`bin/sg`).
+Test matrix and CI internals: [`docs/development/TESTING.md`](docs/development/TESTING.md).
 
 The agent action layer has its own suites: `tests/test_service/test_AgentSpecContract.py`
 (spec-contract + scenario traceability, server), `src/components/__tests__/action-executor.test.tsx`
@@ -337,13 +338,17 @@ assessment significantly less costly:
 
 ## CI Pipeline
 
-`.github/workflows/test.yml`:
+`.github/workflows/test.yml` — five jobs per push, all required green:
 
-1. **Trivy** — Vulnerability scanning (HIGH/CRITICAL)
-2. **ShellCheck** — Shell script linting
-3. **UI Build & Test** — Jest (550+ tests) + Next.js build
-4. **Full Stack E2E** — Docker compose → API tests → Playwright → k6 load tests
-5. **Artifacts** — Test reports, k6 JSON summaries, Docker logs
+1. **Security scan** — Trivy (HIGH/CRITICAL) on repo + Dockerfiles, SBOM
+2. **Lint** — shellcheck on `sogo6/scripts/*.sh`
+3. **UI Build & Test** — type gate, jest, Next.js build
+4. **Stack build + backend tests** — compose stack, Stalwart registry
+   bootstrap, SMTP→IMAP mail-flow gate, integration + contract tests
+5. **OWASP ZAP Baseline** — passive scan of the UI
+
+Private submodules are checked out with the `CI_SUBMODULE_TOKEN` secret.
+Details and debugging recipes: [`docs/development/TESTING.md`](docs/development/TESTING.md).
 
 ## Environment Variables
 

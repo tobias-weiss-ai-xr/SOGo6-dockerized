@@ -148,7 +148,7 @@
 
 ### Missing Files
 25. **DEBUGGING.md** - Step-by-step debugging guides
-26. **TESTING.md** - Testing strategies and examples
+26. **TESTING.md** - Test matrix, CI jobs, mail-flow gate, debugging a red run
 27. **CONTRIBUTING.md** - How to contribute (exists but may need updating)
 28. **ARCHITECTURE.md** - System architecture overview
 29. **API.md** - API documentation

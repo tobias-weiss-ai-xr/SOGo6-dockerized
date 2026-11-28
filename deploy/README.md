@@ -87,3 +87,20 @@ entry from `sogo6_gitops_no_build: true` + `sogo6_compose_files`):
 
 Exit `0` = up-to-date or deployed, `1` = skipped (local edits) or failed. A
 second run right after a deploy must be a no-op (`0`, nothing recreated).
+
+## After a Stalwart image change
+
+Stalwart keeps its whole config in the registry store, not in the mounted
+TOML — a rebuilt or migrated store silently loses the LDAP auth objects,
+the domain and `Imap.allowPlainTextAuth` (sogo6-server talks clear-text
+IMAP inside the compose network). Run the bootstrap after any Stalwart
+pin change, then prove the mail path:
+
+```bash
+STALWART_RECOVERY_ADMIN=admin:${STALWART_SECRET:-eval_admin_2026} ./deploy/stalwart-post-upgrade.sh   # idempotent, re-runnable
+SENDER_PASS=… RCPT_PASS=… python3 deploy/ci/mail-flow-gate.py   # SMTP auth -> IMAP INBOX
+```
+
+The recovery admin must be derived exactly like the compose file does
+(`admin:${STALWART_SECRET:-eval_admin_2026}`); any other value yields a
+JMAP `401`. Failure modes A–D the script repairs are listed in its header.
