@@ -26,10 +26,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      # actions/checkout does not pass its token to the private submodule clones
-      # ("could not read Username for 'https://github.com'"): do it via a global
-      # insteadOf credential instead.
-      - name: Check out private submodules
+      # actions/checkout does not pass its token to the submodule clones; a
+      # global insteadOf credential covers private and public repos alike.
+      - name: Check out submodules
         run: |
           git config --global url."https://x-access-token:${{ secrets.CI_SUBMODULE_TOKEN }}@github.com".insteadOf "https://github.com"
           git config --global url."https://x-access-token:${{ secrets.CI_SUBMODULE_TOKEN }}@github.com".insteadOf "git@github.com:"
@@ -117,10 +116,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      # actions/checkout does not pass its token to the private submodule clones
-      # ("could not read Username for 'https://github.com'"): do it via a global
-      # insteadOf credential instead.
-      - name: Check out private submodules
+      # actions/checkout does not pass its token to the submodule clones; a
+      # global insteadOf credential covers private and public repos alike.
+      - name: Check out submodules
         run: |
           git config --global url."https://x-access-token:${{ secrets.CI_SUBMODULE_TOKEN }}@github.com".insteadOf "https://github.com"
           git config --global url."https://x-access-token:${{ secrets.CI_SUBMODULE_TOKEN }}@github.com".insteadOf "git@github.com:"
@@ -162,10 +160,9 @@ jobs:
     needs: [lint]
     steps:
       - uses: actions/checkout@v7
-      # actions/checkout does not pass its token to the private submodule clones
-      # ("could not read Username for 'https://github.com'"): do it via a global
-      # insteadOf credential instead.
-      - name: Check out private submodules
+      # actions/checkout does not pass its token to the submodule clones; a
+      # global insteadOf credential covers private and public repos alike.
+      - name: Check out submodules
         run: |
           git config --global url."https://x-access-token:${{ secrets.CI_SUBMODULE_TOKEN }}@github.com".insteadOf "https://github.com"
           git config --global url."https://x-access-token:${{ secrets.CI_SUBMODULE_TOKEN }}@github.com".insteadOf "git@github.com:"
@@ -288,20 +285,19 @@ jobs:
             "cd /app && pip3 install -q hypothesis 2>/dev/null; \
              python3 -m pytest tests/test_properties/ -v --tb=short -x" 2>&1 | tail -30
 
-      # ── Cross-repo: private SOGo6-testsuite (needs PAT) ─────────────────
+      # ── Cross-repo: private SOGo6-testsuite. Same credential mechanism as the
+      #    submodule checkout (global insteadOf + plain git), so the clone URL
+      #    stays token-free in the log. CI_SUBMODULE_TOKEN must have repo scope
+      #    on tobias-weiss-ai-xr/SOGo6-testsuite; a stale token fails loudly.
       - name: Checkout SOGo6-testsuite (private)
-        id: testsuite
-        continue-on-error: true
         run: |
-          git clone --depth 1 \
-            "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/tobias-weiss-ai-xr/SOGo6-testsuite.git" \
-            SOGo6-testsuite
+          git config --global url."https://x-access-token:${{ secrets.CI_SUBMODULE_TOKEN }}@github.com".insteadOf "https://github.com"
+          git clone --depth 1 https://github.com/tobias-weiss-ai-xr/SOGo6-testsuite.git SOGo6-testsuite
         env:
           GIT_ASKPASS: echo
           GIT_TERMINAL_PROMPT: 0
 
       - name: Run testsuite API suite against CI stack
-        if: steps.testsuite.outcome == 'success'
         env:
           SG_ADMIN_USER: admin
           SG_ADMIN_PASS: ${{ env.SOGO_ADMIN_PASSWORD }}
@@ -319,10 +315,9 @@ jobs:
     needs: [security]
     steps:
       - uses: actions/checkout@v7
-      # actions/checkout does not pass its token to the private submodule clones
-      # ("could not read Username for 'https://github.com'"): do it via a global
-      # insteadOf credential instead.
-      - name: Check out private submodules
+      # actions/checkout does not pass its token to the submodule clones; a
+      # global insteadOf credential covers private and public repos alike.
+      - name: Check out submodules
         run: |
           git config --global url."https://x-access-token:${{ secrets.CI_SUBMODULE_TOKEN }}@github.com".insteadOf "https://github.com"
           git config --global url."https://x-access-token:${{ secrets.CI_SUBMODULE_TOKEN }}@github.com".insteadOf "git@github.com:"
