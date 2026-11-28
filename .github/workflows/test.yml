@@ -221,6 +221,12 @@ jobs:
           echo "SOGO_ADMIN_PASSWORD=$SOGO_P_ADMIN_PWD" >> "$GITHUB_ENV"
           echo "STALWART_CONFIG_FILE=./sogo6/stalwart/config.test.toml" >> "$GITHUB_ENV"
 
+      # The server auto-initialises from these files on a fresh DB; one unknown
+      # key = NOT_CONFIGURED = 412 on every endpoint with all containers green.
+      # Cheap (no stack), so it runs before the build.
+      - name: Validate init settings JSON against server schemas
+        run: python3 deploy/ci/validate-init-settings.py
+
       - name: Build Docker images
         run: |
           docker compose build --parallel
@@ -273,14 +279,17 @@ jobs:
         # "passed" this step and failed later with a confusing exit 3.
         run: |
           echo "Waiting for API on :5001 ..."
+          # /system is unauthenticated and rate-limit exempt. 412 = NOT_CONFIGURED
+          # (auto-init from sogo6/config/init/*.json failed; see validate-init-settings).
           for i in $(seq 1 60); do
-            if curl -sf http://localhost:5001/api/user/v1/system >/dev/null 2>&1; then
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://localhost:5001/api/user/v1/system 2>/dev/null || echo 000)
+            if [ "$code" = "200" ]; then
               echo "API ready after $((i * 2))s"
               exit 0
             fi
             sleep 2
           done
-          echo "::error::API on http://localhost:5001 not reachable after 120s"
+          echo "::error::API on http://localhost:5001/api/user/v1/system answered $code after 120s (200 expected; 412 = not configured)"
           docker compose ps
           docker compose logs --tail=80 sogo6-server
           exit 1

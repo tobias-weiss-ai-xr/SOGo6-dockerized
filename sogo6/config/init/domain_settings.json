@@ -6,15 +6,7 @@
       "SOGO_D_PWD_RECOVERY": false,
       "SOGO_D_LOGIN_MFA": false
     },
-    "CALENDAR_SETTINGS": {
-      "SOGO_D_CALENDAR_ENABLED": true,
-      "SOGO_D_CALENDAR_DEFAULT_REMINDER": 15,
-      "SOGO_D_CALENDAR_DEFAULT_VIEW": "week"
-    },
     "MAIL_SETTINGS": {
-      "SOGO_D_MAIL_ENABLED": true,
-      "SOGO_D_MAX_MAILBOX_SIZE": 1024,
-      "SOGO_D_MAX_ATTACHMENT_SIZE": 25,
       "SOGO_D_MAIL_SERVER_TYPE": "imap",
       "SOGO_D_IMAP_SERVER": "sogo6-stalwart",
       "SOGO_D_IMAP_PORT": 993,
@@ -37,19 +29,15 @@
       "SOGO_D_MAIL_TRASH": "Trash",
       "SOGO_D_MAIL_JUNK": "Junk Mail"
     },
-    "CONTACT_SETTINGS": {
-      "SOGO_D_CONTACT_ENABLED": true
-    },
-    "TASK_SETTINGS": {
-      "SOGO_D_TASK_ENABLED": true
-    },
     "USER_SOURCE": {
       "main": {
         "US_UID": "main",
         "US_NAME": "Main User Source",
         "US_TYPE": "ldap",
         "US_CAN_AUTH": true,
-        "US_MAIL": ["mail"],
+        "US_MAIL": [
+          "mail"
+        ],
         "US_IS_ADDRESSBOOK": true,
         "US_HAS_RESOURCE": false,
         "US_LDAP_HOSTNAME": "sogo6-ldap",
