@@ -762,6 +762,14 @@ coverage html
 
 ### GitHub Actions Example
 
+The workflow that actually runs is `.github/workflows/test.yml`: it brings up
+the compose stack (db-mariadb, auth-ldap, mail-stalwart) and runs
+`tests/test_integration/` against it from a container. The integration tests
+take the in-process Flask test client, so they need the server's own environment
+(`SOGO_P_DB_*`, the secrets, `SOGO_REDIS_HOST`, `SOGO_TEST_USER`,
+`SOGO_TEST_PASSWORD`, `SOGO_P_ADMIN_PWD`) **and** a reachable LDAP — a
+DB-only sketch cannot run them. The services such a job needs:
+
 ```yaml
 name: Test Suite
 
@@ -776,13 +784,14 @@ jobs:
     runs-on: ubuntu-latest
     services:
       mariadb:
-        image: mariadb:15-alpine
+        image: mariadb:11-alpine
         env:
-          POSTGRES_USER: sogo
-          POSTGRES_PASSWORD: sogo
-          POSTGRES_DB: sogo_test
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: sogo
+          MARIADB_USER: sogo
+          MARIADB_PASSWORD: sogo
         ports:
-          - 5432:5432
+          - 3306:3306
       redis:
         image: redis:7-alpine
         ports:
@@ -808,8 +817,16 @@ jobs:
     - name: Run integration tests
       run: pytest tests/integration/ -v
       env:
-        SOGO_DB_URI: mariadbql://sogo:sogo@localhost:5432/sogo_test
-        SOGO_REDIS_URI: redis://localhost:6379/0
+        SOGO_REDIS_HOST: localhost
+        SOGO_P_DB_TYPE: MySQL
+        SOGO_P_DB_HOST: 127.0.0.1
+        SOGO_P_DB_PORT: 3306
+        SOGO_P_DB_USER: sogo
+        SOGO_P_DB_PASS: sogo
+        SOGO_TEST_USER: maxmustermann@example.org
+        SOGO_TEST_PASSWORD: UniMarburg2026!
+        # plus SOGO_P_VOUCHER_SECRET, SOGO_AES_ENC_KEY, SOGO_SECRET_KEY,
+        # SOGO_P_ADMIN_PWD and the LDAP settings of the stack under test
     
     - name: Upload coverage
       uses: codecov/codecov-action@v3

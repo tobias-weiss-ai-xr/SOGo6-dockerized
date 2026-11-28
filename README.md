@@ -53,12 +53,15 @@ cd SOGo6-dockerized
 
 # 2. Copy and configure environment
 cp .env.example .env
-# Generate all required secrets automatically:
+# Generate all required secrets (vault secrets/sogo6.vault.env, merged into .env;
+# SOGO_P_DB_PASS = MARIADB_PASSWORD and SOGO_LDAP_BIND_PASSWORD = LDAP_ADMIN_PASSWORD
+# are kept identical automatically):
 make secrets
 # Or edit .env manually — at minimum set:
-#   LDAP_ADMIN_PASSWORD, MARIADB_PASSWORD, INTERCOM_SHARED_SECRET
-#   SOGO_P_VOUCHER_SECRET (exactly 32 chars), SOGO_SECRET_KEY,
-#   SOGO_LDAP_BIND_PASSWORD (must match LDAP_ADMIN_PASSWORD)
+#   SOGO_P_ADMIN_PWD, SOGO_P_VOUCHER_SECRET (exactly 32 chars), SOGO_SECRET_KEY,
+#   SOGO_AES_ENC_KEY, SOGO_P_DB_PASS = MARIADB_PASSWORD (and MARIADB_ROOT_PASSWORD),
+#   LDAP_ADMIN_PASSWORD, SOGO_LDAP_BIND_PASSWORD (= LDAP_ADMIN_PASSWORD)
+#   — for a reverse-proxied deployment also SOGO_P_PUBLIC_BASE_URL (scheme, host, port)
 #
 # ⚠️  The server seeds its config from the init JSON **once, on first boot**.
 #   If you set/change any of the above AFTER the first boot, login will start
@@ -344,15 +347,29 @@ assessment significantly less costly:
 
 ## Environment Variables
 
-See `.env.example` for all options. **Required**:
+See `.env.example` for all options (every variable `docker-compose.yaml`
+interpolates, with its compose default). **Required** — the server refuses to
+start or login fails without them; `make secrets` generates them:
 
 | Variable | Purpose |
 |----------|---------|
+| `SOGO_P_ADMIN_PWD` | Admin API password (server refuses to start if empty/default) |
+| `SOGO_P_VOUCHER_SECRET` | JWT/Fernet secret, exactly 32 chars |
+| `SOGO_SECRET_KEY` | Flask app secret key |
+| `SOGO_AES_ENC_KEY` | AES key for sensitive DB data (32 chars) |
+| `SOGO_P_DB_PASS` / `MARIADB_PASSWORD` | DB password, both identical (db-mariadb profile) |
+| `MARIADB_ROOT_PASSWORD` | MariaDB root password (db-mariadb profile) |
 | `LDAP_ADMIN_PASSWORD` | OpenLDAP admin password |
-| `PG_PASSWORD` | PostgreSQL password |
-| `INTERCOM_SHARED_SECRET` | Inter-service HMAC signing |
-| `SCIM_BEARER_TOKEN` | SCIM API bearer token |
-| `SOGO_AES_ENC_KEY` | AES encryption key (32 chars) |
+| `SOGO_LDAP_BIND_PASSWORD` | LDAP bind password, identical to `LDAP_ADMIN_PASSWORD` |
+| `PG_PASSWORD` | only for the db-postgres profile |
+| `SOGO_P_PUBLIC_BASE_URL` | public origin behind a reverse proxy (scheme, host, port) |
+
+The DB is seeded **once, on first boot** from these; changing one later needs
+`bash sogo6/scripts/reseed.sh`.
+
+Optional tokens with an empty default: `INTERCOM_SHARED_SECRET` (OpenCloud
+intercom), `SCIM_BEARER_TOKEN` (SCIM provisioning), `STALWART_SECRET`
+(Stalwart fallback admin).
 
 ## Development
 
