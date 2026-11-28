@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # GitOps pull-deploy: if origin/$BRANCH moved ahead of HEAD, hard-reset to it and
 # recreate changed containers. Runs from cron; safe to re-run manually.
+# GITOPS_NO_BUILD=1 (registry-less hosts with Nix-built images, see
+# deploy/nix/README.md): skip pull/build, `up --no-build` only.
 # ponytail: no auto-rollback — on failed health the new containers stay up for
 # inspection (git reflog has the old SHA); add auto-rollback if paged at 3am.
 set -euo pipefail
@@ -45,20 +47,28 @@ if ! git diff --quiet "$before" "$after" -- sogo6/nginx/; then
   echo "$(date -Is) nginx config changed -> recreating sogo6-nginx"
   docker compose up -d --no-build --no-deps --force-recreate --wait --wait-timeout 120 sogo6-nginx
 fi
-# Pull external images (e.g. ghcr stalwart-rewrite) so image-based services
-# update too; build-based services are skipped, failures are logged and non-fatal.
-docker compose pull --ignore-buildable || echo "WARN: image pull failed, using local images"
+if [ "${GITOPS_NO_BUILD:-0}" = 1 ]; then
+  # Registry-less hosts (vhrz2392): every image is built on the host
+  # (deploy/nix/build.sh, tags pinned in .env) or already in the local cache,
+  # and BuildKit cannot reach a registry through the proxy. Never pull, never
+  # build: a missing image is an explicit error, not a pull attempt.
+  docker compose up -d --no-build --wait --wait-timeout 300
+else
+  # Pull external images (e.g. ghcr stalwart-rewrite) so image-based services
+  # update too; build-based services are skipped, failures are logged and non-fatal.
+  docker compose pull --ignore-buildable || echo "WARN: image pull failed, using local images"
 
-# Pre-pull base images for BuildKit (docker compose build --build uses buildx
-# which does NOT inherit the docker daemon's proxy; on hosts behind a proxy
-# like vhrz2392 it times out reaching auth.docker.io). The daemon CAN pull
-# (systemd HTTP_PROXY), so we pre-pull here — fast no-op if already cached.
-# ponytail: grep FROM from Dockerfiles instead of a hardcoded list — stays
-# correct when base images change.
-grep -rh '^FROM ' sogo6-server/deploy/local/Dockerfile.local \
-  sogo6-ui/Dockerfile.prod sogo6/ldap/Dockerfile 2>/dev/null \
-  | awk '{print $2}' | sed 's/ AS .*//' | sort -u \
-  | while read -r img; do docker pull "$img" 2>/dev/null || true; done
+  # Pre-pull base images for BuildKit (docker compose build --build uses buildx
+  # which does NOT inherit the docker daemon's proxy; on hosts behind a proxy
+  # it times out reaching auth.docker.io). The daemon CAN pull (systemd
+  # HTTP_PROXY), so we pre-pull here — fast no-op if already cached.
+  # ponytail: grep FROM from Dockerfiles instead of a hardcoded list — stays
+  # correct when base images change.
+  grep -rh '^FROM ' sogo6-server/deploy/local/Dockerfile.local \
+    sogo6-ui/Dockerfile.prod sogo6/ldap/Dockerfile 2>/dev/null \
+    | awk '{print $2}' | sed 's/ AS .*//' | sort -u \
+    | while read -r img; do docker pull "$img" 2>/dev/null || true; done
 
-docker compose up -d --build --wait --wait-timeout 300
+  docker compose up -d --build --wait --wait-timeout 300
+fi
 echo "$(date -Is) OK: $(docker compose ps --format '{{.Name}}={{.Health}}' | tr '\n' ' ')"

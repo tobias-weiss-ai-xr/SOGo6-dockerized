@@ -34,6 +34,22 @@ checkout — a scratch copy is fine; `src` is copied into the Nix store, so
 a proxy, export `HTTPS_PROXY`/`HTTP_PROXY`: the server recipe passes them to the
 wheelhouse download explicitly (fixed-output builds do not inherit them).
 
+**From a root-owned gitops checkout** (the normal case on a deploy host): stage
+the sources into a directory you own and build there — `git archive` of the
+checked-out commits, no `.git`, no sudo (`sudo` drops the Nix PATH anyway):
+
+```bash
+/opt/sogo-test/sogo6/deploy/nix/stage.sh ~/builds/nix-images/stage
+#   sogo6-mcp-nix 3a62c9fd6   sogo6-server-nix 40ef12402   sogo6-ui-nix af76ffb67
+cd ~/builds/nix-images/stage && HTTPS_PROXY=http://137.248.1.2:3128 deploy/nix/build.sh sogo6-ui
+```
+
+The staged tree carries `.pins/<service>`, so `build.sh` tags the image with the
+pin of exactly what the checkout has — the same tag it would compute from a
+writable checkout with `git`. Dest must be empty (nothing is overwritten).
+`SRC=<other checkout>` stages from somewhere else; the submodules must be
+checked out there (gitops runs `submodule update`).
+
 ## Deploy
 
 1. Pin the tags in `.env` (like `STALWART_IMAGE`):
@@ -56,9 +72,15 @@ wheelhouse download explicitly (fixed-output builds do not inherit them).
    uses `${SOGO_UI_IMAGE:?…}` on purpose, so a half-configured host fails
    loudly instead of pulling. `build: !reset null` and `pull_policy: never`
    make sure a missing image is an error, never a fallback to `--build`/pull.
+   `!reset` / `!override` need **Docker Compose ≥ 2.24.4** (vhrz2392 runs 2.26.1).
 
-3. That is the whole deploy. **Rollback** = put the previous tag (or the previous
-   image line) back into `.env` and run the same `up -d --no-build` again.
+3. Gitops hosts set `GITOPS_NO_BUILD=1` (`deploy/gitops-update-nobuild.sh`,
+   see `deploy/README.md`), so the cron only ever runs the `up -d --no-build`
+   above. Cutover order for a new image: build + `docker load` → pin the tag in
+   `.env` → push → one gitops run. **Rollback** = put the previous tag back into
+   `.env` and run the same `up -d --no-build` again (keep the previous tag in
+   `docker images` for that; tagging it `<pin>-nix-prev` before the cutover makes
+   the rollback target obvious).
 
 The service definitions (`environment`, healthcheck, ports, limits) are untouched
 — the images carry exactly the runtime the Dockerfiles had (`NODE_ENV=production`,
@@ -74,6 +96,11 @@ override otherwise has to replace.
 * New source commit → `deploy/nix/build.sh <service>` → new tag → pin it.
   Old tags stay in `docker images` until removed; remove the one you rolled
   away from (`docker rmi`) to keep the host tidy.
+* The tag names the **source** commit, not the image: a rebuild of unchanged
+  sources (or of sources that do not reach the image, e.g. tests or docs) is
+  bit-identical — same image id under the new tag. Compare `docker image
+  inspect -f '{{.Id}}'` before and after; if they match, keep the existing pin,
+  nothing would change but a restart.
 * **`sogo6-ui` only:** when `package-lock.json` changes, the build stops with
   `hash mismatch` for the npm cache. Put the reported `got:` hash into
   `npmDepsHash` in `sogo6-ui.nix` (or compute it up front, see the comment
@@ -127,6 +154,14 @@ override otherwise has to replace.
   baking the code in is safe; a new commit is simply a new tag.
 
 ## Things that bit during development
+
+* Healthchecks in compose are two-element lists: `["CMD-SHELL", "<cmd>"]`.
+  The type must be exactly `CMD-SHELL` (or `CMD`) — a typo like `CMD-SH` is
+  ignored with only a daemon warning and the container has no health state at all.
+* `docker inspect` prints a **list** (take `[0]` in JSON tooling), and resource
+  limits are top-level `HostConfig` keys (`NanoCpus`, `Memory`), not a
+  `Resources` sub-object. `yaml.safe_load` throws on the `!reset`/`!override`
+  tags — inspect models with `docker compose config --format json`, not PyYAML.
 
 * Docker healthcheck types are `CMD`, `CMD-SHELL`, `NONE` — a `CMD-SH` entry is
   ignored with only a daemon warning (`Unknown healthcheck type`), and the

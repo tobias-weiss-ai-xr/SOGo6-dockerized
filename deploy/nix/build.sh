@@ -8,11 +8,13 @@
 #
 # Tag defaults to "<source-pin>-nix", where <source-pin> is the short commit of
 # whatever the recipe packages: the submodule for sogo6-ui / sogo6-server, this
-# repo for sogo6-mcp. Print it at the end; pin it in .env (SOGO_MCP_IMAGE ...)
+# repo for sogo6-mcp. A staged tree (stage.sh) carries it in .pins/<service>
+# because it has no .git. Print it at the end; pin it in .env (SOGO_MCP_IMAGE ...)
 # like STALWART_IMAGE, then recreate the service.
 #
 # Output links go to $NIX_IMAGE_OUT (default ~/builds/nix-images/<name>) so this
-# also works from a root-owned gitops checkout.
+# also works from a root-owned gitops checkout — or from a staged tree, see
+# stage.sh.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -39,7 +41,7 @@ case "$service" in
   sogo6-ui | sogo6-server) src_dir="$root/$service" ;;
   *) src_dir="$root" ;;
 esac
-pin="$(git -C "$src_dir" rev-parse --short=9 HEAD 2>/dev/null || echo local)"
+pin="$(cat "$root/.pins/$service" 2>/dev/null || git -C "$src_dir" rev-parse --short=9 HEAD 2>/dev/null || echo local)"
 tag="${tag:-$pin-nix}"
 
 out="${NIX_IMAGE_OUT:-$HOME/builds/nix-images}/$service"
