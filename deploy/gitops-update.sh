@@ -37,6 +37,14 @@ done
 echo "$(date -Is) deploying $before -> $after ($(git log -1 --format=%s FETCH_HEAD))"
 git reset --hard "$after"
 git submodule update --init --recursive
+
+# nginx.conf is a single-file bind mount: git replaces the inode, so the
+# running container keeps the old file and `up` does not notice the change.
+# Recreate nginx whenever its config or certs changed between the two commits.
+if ! git diff --quiet "$before" "$after" -- sogo6/nginx/; then
+  echo "$(date -Is) nginx config changed -> recreating sogo6-nginx"
+  docker compose up -d --no-build --no-deps --force-recreate --wait --wait-timeout 120 sogo6-nginx
+fi
 # Pull external images (e.g. ghcr stalwart-rewrite) so image-based services
 # update too; build-based services are skipped, failures are logged and non-fatal.
 docker compose pull --ignore-buildable || echo "WARN: image pull failed, using local images"
