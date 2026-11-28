@@ -180,9 +180,9 @@ the stalwart-rewrite image, same tag-in-`.env` switch:
 
 ```bash
 deploy/nix/build.sh sogo6-ui          # -> loaded: sogo6-ui:<pin>-nix
-# .env:  SOGO_UI_IMAGE=sogo6-ui:<pin>-nix   (SOGO_MCP_IMAGE likewise)
+# .env:  SOGO_UI_IMAGE=sogo6-ui:<pin>-nix   (SOGO_MCP_IMAGE, SOGO_SERVER_IMAGE likewise)
 # COMPOSE_FILE=…:docker-compose-sogo6.nix.yaml          (override file last)
-docker compose up -d --no-build sogo6-ui sogo6-mcp
+docker compose up -d --no-build sogo6-ui sogo6-mcp sogo6-server
 ```
 
 Details, update procedure (npm lock hash) and rollback: `deploy/nix/README.md`.

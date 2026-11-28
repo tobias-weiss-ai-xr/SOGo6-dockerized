@@ -1,0 +1,86 @@
+# sogo6-server: exact dependency set of the Nix image (deploy/nix/sogo6-server.nix).
+#
+# Provenance: `pip freeze` of the sogo6-server container deployed on vhrz2392
+# on 2026-11-27 (image sogo6-server:dev, id 141f01958060), minus the three
+# development tools the Dockerfile adds (debugpy, watchdog,
+# Flask-DebugToolbar). deploy/local/Dockerfile.local installs these packages
+# UNPINNED, so every Dockerfile build resolves a different set; this file is
+# the one that is verified in production. python-ldap is listed for
+# completeness but installed from nixpkgs (it publishes no wheels).
+#
+# Regenerate after a dependency change (build the Dockerfile image with the
+# change, verify it, then):
+#   docker exec sogo6-server pip freeze | grep -viE '^(debugpy|watchdog|Flask-DebugToolbar)==' | sort
+# and commit the result together with the new wheelhouseHash in the recipe.
+amqp==5.4.2
+annotated-types==0.8.0
+apispec==6.10.1
+Authlib==1.9.10
+bcrypt==5.0.0
+billiard==4.3.2
+blinker==1.9.0
+brotli==1.2.1
+cbor2==6.3.0
+celery==5.7.0
+certifi==2026.11.20
+cffi==2.1.1
+charset-normalizer==3.5.3
+click==8.5.1
+click-didyoumean==0.3.1
+click-plugins==1.1.1.2
+click-repl==0.4.1
+cryptography==50.0.2
+defusedxml==0.7.1
+elementpath==4.8.0
+Flask==3.1.3
+Flask-Compress==1.26
+flask-cors==6.0.5
+flask-smorest==0.47.0
+gunicorn==27.0.1
+icalendar==7.3.2
+idna==3.20
+itsdangerous==2.2.0
+Jinja2==3.1.6
+joserfc==1.8.0
+kombu==5.7.0
+MarkupSafe==3.0.4
+marshmallow==4.4.0
+multidict==7.2.1
+mysql-connector-python==26.10.0
+packaging==26.4
+pillow==13.0.0
+prometheus_client==0.26.0
+prompt_toolkit==3.0.53
+propcache==0.5.4
+psycopg==3.3.9
+psycopg-binary==3.3.9
+pyasn1==0.6.5
+pyasn1_modules==0.4.2
+pycparser==3.12
+pydantic==2.14.4
+pydantic_core==2.50.5
+pydantic-settings==2.16.3
+PyJWT==2.15.1
+pyOpenSSL==26.4.0
+PyOTP==2.12.2
+pysaml2==7.5.5
+python-dateutil==2.9.0.post0
+python-dotenv==1.2.4
+python-ldap==3.4.8
+qrcode==8.2
+redis==8.2.0
+requests==2.34.2
+sievelib==1.6.0
+six==1.17.0
+typing_extensions==4.16.0
+typing-inspection==0.4.5
+tzdata==2026.6
+tzlocal==5.4.5
+urllib3==2.8.0
+vine==5.1.0
+wcwidth==0.9.5
+webargs==8.7.1
+webauthn==3.0.1
+Werkzeug==3.1.9
+xmlschema==2.5.1
+yarl==1.25.1

@@ -23,3 +23,16 @@ services:
     image: ${SOGO_MCP_IMAGE:?SOGO_MCP_IMAGE is not set - build it with deploy/nix/build.sh sogo6-mcp and pin the tag in .env}
     pull_policy: never
     build: !reset null
+
+  sogo6-server:
+    image: ${SOGO_SERVER_IMAGE:?SOGO_SERVER_IMAGE is not set - build it with deploy/nix/build.sh sogo6-server and pin the tag in .env}
+    pull_policy: never
+    build: !reset null
+    # The code is baked into the image (/app): the `./sogo6-server:/app` bind
+    # mount of docker-compose.yaml goes away, the config/log mounts stay.
+    # The image's CMD is the production start (python app/run.py --no-debug).
+    volumes: !override
+      - ./sogo6/config/process.conf:/etc/sogo/process.conf:ro
+      - ./sogo6/config/init:/etc/sogo/init:ro
+      - sogo6-logs:/var/log/sogo
+      - ./sogo6/saml:/etc/sogo/saml:ro

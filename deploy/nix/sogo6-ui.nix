@@ -121,7 +121,6 @@ pkgs.dockerTools.buildLayeredImage {
     Healthcheck = {
       Test = [
         "CMD-SHELL"
-        "-c"
         "env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY wget -q --spider http://127.0.0.1:3000/env"
       ];
       Interval = 30 * 1000 * 1000 * 1000;
