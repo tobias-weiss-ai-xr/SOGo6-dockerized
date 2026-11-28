@@ -26,9 +26,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-        with:
-          submodules: 'true'
-          token: ${{ secrets.CI_SUBMODULE_TOKEN }}
+      # actions/checkout does not pass its token to the private submodule clones
+      # ("could not read Username for 'https://github.com'"): do it via a global
+      # insteadOf credential instead.
+      - name: Check out private submodules
+        run: |
+          git config --global url."https://x-access-token:${{ secrets.CI_SUBMODULE_TOKEN }}@github.com".insteadOf "https://github.com"
+          git config --global url."https://x-access-token:${{ secrets.CI_SUBMODULE_TOKEN }}@github.com".insteadOf "git@github.com:"
+          git submodule update --init --recursive
 
       - name: Run Trivy vulnerability scanner (repo)
         uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8
@@ -112,9 +117,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-        with:
-          submodules: 'true'
-          token: ${{ secrets.CI_SUBMODULE_TOKEN }}
+      # actions/checkout does not pass its token to the private submodule clones
+      # ("could not read Username for 'https://github.com'"): do it via a global
+      # insteadOf credential instead.
+      - name: Check out private submodules
+        run: |
+          git config --global url."https://x-access-token:${{ secrets.CI_SUBMODULE_TOKEN }}@github.com".insteadOf "https://github.com"
+          git config --global url."https://x-access-token:${{ secrets.CI_SUBMODULE_TOKEN }}@github.com".insteadOf "git@github.com:"
+          git submodule update --init --recursive
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -152,9 +162,14 @@ jobs:
     needs: [lint]
     steps:
       - uses: actions/checkout@v7
-        with:
-          submodules: 'true'
-          token: ${{ secrets.CI_SUBMODULE_TOKEN }}
+      # actions/checkout does not pass its token to the private submodule clones
+      # ("could not read Username for 'https://github.com'"): do it via a global
+      # insteadOf credential instead.
+      - name: Check out private submodules
+        run: |
+          git config --global url."https://x-access-token:${{ secrets.CI_SUBMODULE_TOKEN }}@github.com".insteadOf "https://github.com"
+          git config --global url."https://x-access-token:${{ secrets.CI_SUBMODULE_TOKEN }}@github.com".insteadOf "git@github.com:"
+          git submodule update --init --recursive
 
       - name: Install system dependencies
         run: |
@@ -299,10 +314,15 @@ jobs:
     runs-on: ubuntu-24.04
     needs: [security]
     steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: 'true'
-          token: ${{ secrets.CI_SUBMODULE_TOKEN }}
+      - uses: actions/checkout@v7
+      # actions/checkout does not pass its token to the private submodule clones
+      # ("could not read Username for 'https://github.com'"): do it via a global
+      # insteadOf credential instead.
+      - name: Check out private submodules
+        run: |
+          git config --global url."https://x-access-token:${{ secrets.CI_SUBMODULE_TOKEN }}@github.com".insteadOf "https://github.com"
+          git config --global url."https://x-access-token:${{ secrets.CI_SUBMODULE_TOKEN }}@github.com".insteadOf "git@github.com:"
+          git submodule update --init --recursive
 
       - name: ZAP Baseline Scan (SOGo6 UI)
         continue-on-error: true
