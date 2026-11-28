@@ -33,7 +33,8 @@
 set -euo pipefail
 
 DOMAIN="${STALWART_DOMAIN:-example.org}"
-ADMIN="${STALWART_RECOVERY_ADMIN:-admin:eval_admin_2026}"
+# Same derivation as the compose service (STALWART_RECOVERY_ADMIN: admin:${STALWART_SECRET:-…}).
+ADMIN="${STALWART_RECOVERY_ADMIN:-admin:${STALWART_SECRET:-eval_admin_2026}}"
 CTR="${STALWART_CONTAINER:-sogo6-stalwart}"
 LDAP_URL="${LDAP_URL:-ldap://sogo6-ldap:389}"
 LDAP_BASE_DN="${LDAP_BASE_DN:-ou=users,dc=example,dc=org}"
