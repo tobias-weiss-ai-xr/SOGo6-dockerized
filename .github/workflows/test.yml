@@ -229,6 +229,14 @@ jobs:
       - name: Initialize SOGo6
         run: bash sogo6/scripts/init-sogo6.sh
 
+      # Stalwart gate: the registry bootstrap (idempotent; a rebuilt store loses
+      # every setting) and the authenticated submission -> IMAP path the
+      # password-reset mail goes through. LDAP_ADMIN_PASSWORD comes from the vault.
+      - name: Stalwart gate (registry bootstrap + SMTP -> IMAP mail flow)
+        run: |
+          ./deploy/stalwart-post-upgrade.sh
+          SENDER_PASS=noreply123 RCPT_PASS=password123 python3 deploy/ci/mail-flow-gate.py
+
       - name: Wait for readiness
         run: |
           echo "Waiting for API..."

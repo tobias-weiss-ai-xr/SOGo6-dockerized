@@ -299,6 +299,18 @@ async def test_health_check():
 
 ## End-to-End Testing
 
+### Mail flow (Stalwart) gate
+
+`deploy/ci/mail-flow-gate.py` submits one message through Stalwart's authenticated
+submission port and waits for it in the recipient's IMAP mailbox — the path the
+password-reset mail and the users' outgoing mail take. CI runs it after
+`deploy/stalwart-post-upgrade.sh` (registry bootstrap, idempotent) in the
+`test-stack` job; against a live box it needs the published loopback ports:
+
+```bash
+SENDER_PASS=… RCPT_PASS=… python3 deploy/ci/mail-flow-gate.py   # exit 0 = INBOX, 2 = junk, 1 = missing
+```
+
 ### Playwright Tests
 
 **Install:**

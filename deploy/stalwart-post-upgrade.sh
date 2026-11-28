@@ -223,7 +223,20 @@ case "${rc:-0}" in
   *) echo "FATAL: registry convergence failed (rc=$rc)"; exit "$rc" ;;
 esac
 docker inspect "$CTR" --format 'Health: {{.State.Health.Status}}'
-echo "Verify clear-text IMAP login from the compose network (expect: a1 OK ...):"
-printf 'a1 LOGIN testuser@%s password123\r\na2 LOGOUT\r\n' "$DOMAIN" \
-  | docker exec -i -e IMAP_HOST="$CTR" sogo6-server bash -c 'exec 3<>/dev/tcp/$IMAP_HOST/143; cat >&3; timeout 5 cat <&3' | tr -d '\r' | grep -m1 '^a1 '
+# Clear-text IMAP login as the server does it (sogo6-server -> sogo6-stalwart:143).
+# The Nix server image has no bash/nc/openssl, only /venv/bin/python; the Dockerfile
+# image has bash. Prefer the server's own interpreter, then bash, then the host.
+IMAP_PROBE='import sys, imaplib
+im = imaplib.IMAP4(sys.argv[1], 143, timeout=10)
+typ, _ = im.login(sys.argv[2], "password123"); im.logout()
+print("LOGIN", typ); sys.exit(0 if typ == "OK" else 1)'
+echo "Verify clear-text IMAP login from the compose network (expect: LOGIN OK):"
+if docker exec sogo6-server test -x /venv/bin/python 2>/dev/null; then
+  printf %s "$IMAP_PROBE" | docker exec -i sogo6-server /venv/bin/python - "$CTR" "testuser@$DOMAIN"
+elif docker exec sogo6-server sh -c 'command -v bash >/dev/null' 2>/dev/null; then
+  printf 'a1 LOGIN testuser@%s password123\r\na2 LOGOUT\r\n' "$DOMAIN" \
+    | docker exec -i -e IMAP_HOST="$CTR" sogo6-server bash -c 'exec 3<>/dev/tcp/$IMAP_HOST/143; cat >&3; timeout 5 cat <&3' | tr -d '\r' | grep -m1 '^a1 '
+else
+  python3 -c "$IMAP_PROBE" "${STALWART_IMAP_HOST:-127.0.0.1}" "testuser@$DOMAIN"
+fi || { echo "FATAL: clear-text IMAP login against $CTR failed (Imap.allowPlainTextAuth?)"; exit 1; }
 echo "Verify IMAPS: (printf 'a LOGIN user@%s pw\r\nb LIST \"\" \"*\"\r\n' \"$DOMAIN\") | openssl s_client -connect 127.0.0.1:20993 -quiet" # IMAPS port per compose

@@ -8,7 +8,7 @@ mapfile -t scripts < <(git diff --cached --name-only --diff-filter=ACMR -- '*.sh
 if [ "${#scripts[@]}" -gt 0 ] && command -v shellcheck >/dev/null 2>&1
 then
 	# the checker reads the working tree; staged-only edits are rare here
-	shellcheck -x "${scripts[@]}"
+	shellcheck --severity=error --external-sources "${scripts[@]}" # same bar as the CI lint job
 fi
 
 git status --porcelain | while read -r state path; do
