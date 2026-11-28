@@ -146,3 +146,22 @@ uidNumber: 4003
 gidNumber: 4003
 homeDirectory: /home/rektorat
 userPassword: Rektorat2026!Admin
+
+# ── System accounts ──
+# Sender of app-generated mail (password-reset ...). With SOGO_SMTP_USER/SOGO_SMTP_PASS
+# set, the server submits authenticated as this account; the MTA refuses a sender
+# the account does not own. Dev seed password - set your own in production.
+dn: uid=noreply@example.org,ou=users,dc=example,dc=org
+objectClass: inetOrgPerson
+objectClass: posixAccount
+objectClass: shadowAccount
+uid: noreply@example.org
+cn: SOGo No-Reply
+sn: No-Reply
+givenName: SOGo
+mail: noreply@example.org
+uidNumber: 5099
+gidNumber: 5099
+homeDirectory: /home/noreply
+userPassword: noreply123
+
