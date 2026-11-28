@@ -189,6 +189,13 @@ spec:
         - name: stalwart
           image: {{ include "sogo6.image" (dict "repository" .Values.image.stalwart.repository "tag" .Values.image.stalwart.tag "Values" .Values) }}
           imagePullPolicy: {{ .Values.image.stalwart.pullPolicy }}
+          env:
+            # Read by the LDAP directory in the boot config (type = "env").
+            - name: LDAP_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "sogo6.secret" . }}
+                  key: ldap-admin-password
           ports:
             - containerPort: 25
               name: smtp
@@ -200,14 +207,22 @@ spec:
               name: imap
             - containerPort: 993
               name: imaps
+            - containerPort: 8080
+              name: jmap
           volumeMounts:
             - name: mailstore
-              mountPath: /opt/stalwart/mail
+              mountPath: /var/lib/stalwart
+            - name: stalwart-config
+              mountPath: /etc/stalwart
+              readOnly: true
           resources: {{ toYaml .Values.resources.stalwart | nindent 12 }}
       volumes:
         - name: mailstore
           persistentVolumeClaim:
             claimName: {{ include "sogo6.fullname" . }}-mailstore
+        - name: stalwart-config
+          configMap:
+            name: {{ include "sogo6.fullname" . }}-stalwart-config
 ---
 apiVersion: apps/v1
 kind: Deployment

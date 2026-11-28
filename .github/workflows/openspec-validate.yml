@@ -23,9 +23,16 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
-        with:
-          submodules: 'true'
-          token: ${{ secrets.CI_SUBMODULE_TOKEN }}
+      # actions/checkout's `token:` only covers the parent clone; `git submodule`
+      # is a separate git invocation and fails with "could not read Username".
+      # Same global insteadOf credential every job in test.yml uses.
+      - name: Check out submodules
+        run: |
+          git config --global url."https://x-access-token:${{ secrets.CI_SUBMODULE_TOKEN }}@github.com".insteadOf "https://github.com"
+          git submodule update --init --recursive
+        env:
+          GIT_ASKPASS: echo
+          GIT_TERMINAL_PROMPT: 0
 
       # No repository-root package manifest exists (the UI keeps its lockfile in
       # sogo6-ui/), so `cache: npm` would hard-fail setup-node looking for a root

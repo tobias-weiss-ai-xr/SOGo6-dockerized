@@ -20,8 +20,11 @@ image:
     tag: latest
     pullPolicy: IfNotPresent
   stalwart:
+    # Keep in step with docker-compose.yaml (STALWART_VERSION). The 1.2.x
+    # fork image is Nix-built and never pushed to a registry — on such hosts
+    # set repository/tag to the locally loaded image and pullPolicy: Never.
     repository: stalwartlabs/stalwart
-    tag: 0.16.0
+    tag: v0.16.21
     pullPolicy: IfNotPresent
   redis:
     repository: redis
@@ -35,6 +38,10 @@ image:
     repository: osixia/openldap
     tag: 1.5.0
     pullPolicy: IfNotPresent
+
+# ── Stalwart ───────────────────────────────────────────────────
+stalwart:
+  logLevel: info
 
 # ── Replicas ───────────────────────────────────────────────────
 replicaCount: 1

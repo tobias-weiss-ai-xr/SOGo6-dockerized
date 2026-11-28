@@ -102,7 +102,7 @@ jobs:
           if-no-files-found: ignore
 
   lint:
-    name: Lint shell scripts
+    name: Lint shell scripts + Helm chart
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -110,6 +110,23 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
       - name: Run shellcheck
         run: shellcheck --severity=error --external-sources sogo6/scripts/*.sh
+      # The chart drifted for months (Stalwart 0.16.0, no boot config) while
+      # compose moved on. Lint + render + parse the Stalwart TOML it embeds so
+      # a broken template fails here, not at `helm upgrade`.
+      - name: Helm lint + render
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash -s -- --version v3.16.4 >/dev/null
+          helm lint helm/sogo6
+          helm template sogo6 helm/sogo6 > /tmp/render.yaml
+          python3 - <<'PY'
+          import yaml, tomllib
+          docs = [d for d in yaml.safe_load_all(open('/tmp/render.yaml')) if d]
+          cm = next(d for d in docs if d['kind'] == 'ConfigMap' and d['metadata']['name'].endswith('-stalwart-config'))
+          tomllib.loads(cm['data']['config.toml'])
+          yaml.safe_load(cm['data']['config.json'])
+          kinds = sorted({d['kind'] for d in docs})
+          print(f'rendered {len(docs)} objects: {kinds}')
+          PY
 
   ui-build:
     name: UI Build & Test
@@ -250,15 +267,23 @@ jobs:
           SENDER_PASS=noreply123 RCPT_PASS=password123 python3 deploy/ci/mail-flow-gate.py
 
       - name: Wait for readiness
+        # Host-reachability of the published :5001 is a real precondition for
+        # the testsuite (it runs on the runner, not in the container network).
+        # The old loop exhausted silently, so a never-reachable API still
+        # "passed" this step and failed later with a confusing exit 3.
         run: |
-          echo "Waiting for API..."
-          for i in $(seq 1 30); do
+          echo "Waiting for API on :5001 ..."
+          for i in $(seq 1 60); do
             if curl -sf http://localhost:5001/api/user/v1/system >/dev/null 2>&1; then
-              echo "API ready after ${i}s"
-              break
+              echo "API ready after $((i * 2))s"
+              exit 0
             fi
             sleep 2
           done
+          echo "::error::API on http://localhost:5001 not reachable after 120s"
+          docker compose ps
+          docker compose logs --tail=80 sogo6-server
+          exit 1
 
       - name: "Run integration tests (live stack: mariadb + redis + LDAP)"
         run: |
@@ -306,7 +331,9 @@ jobs:
           # api-test.suite.sh exercises health/auth/edge cases over HTTP
           # against the stack just booted on this runner (API on :5001).
           # Admin creds are the vault-generated ones seeded by init-sogo6.sh.
-          ./bin/sg run --target sogo6 --suite suites/feature/api-test.suite.sh 2>&1 | tail -40
+          # pipefail: `| tail` must not turn a red suite into a green step.
+          set -o pipefail
+          ./bin/sg run --target sogo6 --suite suites/feature/api-test.suite.sh 2>&1 | tail -60
         shell: bash
 
   owasp-zap:
