@@ -96,6 +96,9 @@ services:
       SOGO_SMTP_SERVER: ${SOGO_SMTP_SERVER:-sogo6-stalwart}
       SOGO_SMTP_PORT: ${SOGO_SMTP_PORT:-25}
       SOGO_SMTP_FROM: ${SOGO_SMTP_FROM:-}
+      SOGO_SMTP_USER: ${SOGO_SMTP_USER:-}
+      SOGO_SMTP_PASS: ${SOGO_SMTP_PASS:-}
+      SOGO_SMTP_TLS_VERIFY: ${SOGO_SMTP_TLS_VERIFY:-true}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       SOGO_LOG_LEVEL: ${SOGO_LOG_LEVEL:-info}
       SOGO_JSON_LOG: ${SOGO_JSON_LOG:-1}
@@ -248,8 +251,11 @@ services:
           cpus: "0.5"
           memory: 128M
     healthcheck:
-      # Use a wrapper that falls back to anonymous bind when no admin password is set
-      test: ["CMD-SHELL", "PASS=${LDAP_ADMIN_PASSWORD}; ldapsearch -x -H ldap://localhost:389 -b ${LDAP_BASE_DN:-dc=example,dc=org} ${PASS:+-D cn=admin,${LDAP_BASE_DN:-dc=example,dc=org} -w $PASS} -s base 2>/dev/null || exit 1"]
+      # Use a wrapper that falls back to anonymous bind when no admin password is set.
+      # $PASS / ${PASS:+…} are SHELL expansions: written $$ so compose does not
+      # interpolate them (it warned "PASS variable is not set" and silently
+      # reduced the check to the anonymous bind).
+      test: ["CMD-SHELL", "PASS=${LDAP_ADMIN_PASSWORD}; ldapsearch -x -H ldap://localhost:389 -b ${LDAP_BASE_DN:-dc=example,dc=org} $${PASS:+-D cn=admin,${LDAP_BASE_DN:-dc=example,dc=org} -w $$PASS} -s base 2>/dev/null || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 5
