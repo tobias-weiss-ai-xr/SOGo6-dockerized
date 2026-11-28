@@ -290,16 +290,9 @@ jobs:
 
       # ── Cross-repo: private SOGo6-testsuite (needs PAT — github GITHUB_TOKEN
       #    is scoped to this repo only) ──────────────────────────────
-      - name: Setup credential chain for SOGo6-testsuite
-        run: |
-          git config --global url."https://x-access-token:${{ secrets.CI_SUBMODULE_TOKEN }}@github.com".insteadOf "https://github.com"
-          git config --global url."https://x-access-token:${{ secrets.SOGO6_TESTSUITE_PAT }}@github.com".insteadOf "https://github.com"
       - name: Checkout SOGo6-testsuite (private)
-        uses: actions/checkout@v7
-        with:
-          repository: tobias-weiss-ai-xr/SOGo6-testsuite
-          token: ${{ secrets.SOGO6_TESTSUITE_PAT }}
-          path: SOGo6-testsuite
+        run: |
+          git clone --depth 1             "https://x-access-token:${{ secrets.SOGO6_TESTSUITE_PAT }}@github.com/tobias-weiss-ai-xr/SOGo6-testsuite.git"             SOGo6-testsuite
         env:
           GIT_ASKPASS: echo
           GIT_TERMINAL_PROMPT: 0
