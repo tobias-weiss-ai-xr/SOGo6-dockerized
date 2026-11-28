@@ -15,7 +15,7 @@ This guide covers all aspects of testing in the SOGo 6 development environment.
 | Type | When to Use | Location | Command |
 |------|-------------|----------|---------|
 | Unit | Individual function testing | `tests/unit/` | `pytest tests/unit/ -v` |
-| Integration | Multi-component testing | `tests/integration/` | `pytest tests/integration/ -v` |
+| Integration | Multi-component testing | `tests/test_integration/` | `pytest tests/test_integration/ -v` |
 | API | REST API testing | `tests/api/` | `bash tests/api-test.sh` |
 | E2E | End-to-End browser testing | `tests/e2e/` | `bash tests/sogo6-e2e-test.js` |
 | Smoke | Quick verification | `tests/` | `make test-smoke` |
@@ -171,7 +171,7 @@ class TestAPI:
 ### Database Integration
 
 ```python
-# tests/integration/test_database.py
+# tests/test_integration/test_database.py
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -210,7 +210,7 @@ def test_user_creation(db_session):
 
 **Running:**
 ```bash
-pytest tests/integration/ -v
+pytest tests/test_integration/ -v
 ```
 
 ## API Testing
@@ -615,7 +615,7 @@ addopts = -ra --strict-markers --strict-config
 
 testpaths = 
     tests/unit
-    tests/integration
+    tests/test_integration
     tests/api
 
 python_files = test_*.py
@@ -815,7 +815,7 @@ jobs:
       run: pytest tests/unit/ -v --cov=sogo6 --cov-report=xml
     
     - name: Run integration tests
-      run: pytest tests/integration/ -v
+      run: pytest tests/test_integration/ -v
       env:
         SOGO_REDIS_HOST: localhost
         SOGO_P_DB_TYPE: MySQL
