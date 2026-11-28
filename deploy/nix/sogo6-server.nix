@@ -73,9 +73,8 @@ let
     lib.splitString "\n" (builtins.readFile requirements)
   );
   # python-ldap has no wheels on PyPI: it is installed from nixpkgs below.
-  pipRequirements = pkgs.writeText "sogo6-server-pip-requirements.txt" (
-    lib.concatStringsSep "\n" (lib.filter (l: !(lib.hasPrefix "python-ldap==" l)) lockLines) + "\n"
-  );
+  pipText = lib.concatStringsSep "\n" (lib.filter (l: !(lib.hasPrefix "python-ldap==" l)) lockLines) + "\n";
+  pipRequirements = pkgs.writeText "sogo6-server-pip-requirements.txt" pipText;
 
   pythonLdap = pkgs.python314Packages.python-ldap;
 
@@ -92,9 +91,12 @@ let
   # The locked set as manylinux wheels for the image's platform, independent of
   # what the build host runs. --no-deps: the lock is complete. The hash covers
   # the whole directory, so a changed file on PyPI is a hash mismatch.
+  # The wheelhouse does not depend on the image tag: key its store path on the
+  # lock file instead, so a new tag re-uses the downloaded wheels (a tag in the
+  # name made every release re-fetch ~71 wheels from PyPI).
   wheelhouse = pkgs.stdenv.mkDerivation {
     pname = "sogo6-server-wheelhouse";
-    version = tag;
+    version = builtins.substring 0 12 (builtins.hashString "sha256" pipText);
     nativeBuildInputs = [ python ];
     # Fixed-output builds do not inherit the caller's environment everywhere;
     # pass the proxy through explicitly (it does not influence the hash).
