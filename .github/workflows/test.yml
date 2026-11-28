@@ -292,12 +292,12 @@ jobs:
       #    is scoped to this repo only) ──────────────────────────────
       - name: Checkout SOGo6-testsuite (private)
         run: |
-          git clone --depth 1             "https://x-access-token:${{ secrets.SOGO6_TESTSUITE_PAT }}@github.com/tobias-weiss-ai-xr/SOGo6-testsuite.git"             SOGo6-testsuite
+          git clone --depth 1             "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/tobias-weiss-ai-xr/SOGo6-testsuite.git"             SOGo6-testsuite
         env:
           GIT_ASKPASS: echo
           GIT_TERMINAL_PROMPT: 0
           repository: tobias-weiss-ai-xr/SOGo6-testsuite
-          token: ${{ secrets.SOGO6_TESTSUITE_PAT }}
+          token: ${{ secrets.GITHUB_TOKEN }}
           path: SOGo6-testsuite
 
       - name: Run testsuite API suite against CI stack
