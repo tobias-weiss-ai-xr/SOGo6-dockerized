@@ -3,6 +3,11 @@
 # recreate changed containers. Runs from cron; safe to re-run manually.
 # GITOPS_NO_BUILD=1 (registry-less hosts with Nix-built images, see
 # deploy/nix/README.md): skip pull/build, `up --no-build` only.
+# GITOPS_FORCE=1: reconcile even when the branch did not move (a changed .env
+# pin or a config edit outside git is not a commit; the wrapper then just
+# runs the same `up`). Note: the script updates itself via git during a deploy
+# and bash keeps reading the old inode - a change to this script takes effect
+# on the NEXT run.
 # ponytail: no auto-rollback — on failed health the new containers stay up for
 # inspection (git reflog has the old SHA); add auto-rollback if paged at 3am.
 set -euo pipefail
@@ -52,8 +57,12 @@ activate_profiles() {
 git -c submodule.recurse=false fetch origin "$BRANCH" --quiet
 before=$(git rev-parse --short HEAD)
 after=$(git rev-parse --short FETCH_HEAD)
+forced=0
 if [ "$before" = "$after" ]; then
-  exit 0
+  if [ "${GITOPS_FORCE:-0}" != 1 ]; then
+    exit 0
+  fi
+  forced=1
 fi
 
 # never clobber hand-edits: parent tracked files AND submodule content
@@ -69,7 +78,11 @@ for sub in $(git submodule status --recursive | awk '$1 !~ /^[-U]/ {print $2}');
   fi
 done
 
-echo "$(date -Is) deploying $before -> $after ($(git log -1 --format=%s FETCH_HEAD))"
+if [ "$forced" = 1 ]; then
+  echo "$(date -Is) forced reconcile at $after"
+else
+  echo "$(date -Is) deploying $before -> $after ($(git log -1 --format=%s FETCH_HEAD))"
+fi
 git reset --hard "$after"
 git submodule update --init --recursive
 
