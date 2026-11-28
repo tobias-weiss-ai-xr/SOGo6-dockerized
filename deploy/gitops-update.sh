@@ -29,14 +29,14 @@ fi
 activate_profiles() {
   local explicit="${COMPOSE_PROFILES:-}"
   if [ -z "$explicit" ] && [ -f .env ]; then
-    explicit=$(grep -E '^COMPOSE_PROFILES=' .env | tail -1 | cut -d= -f2- | tr -d '"'"'"'')
+    explicit=$( { grep -E '^COMPOSE_PROFILES=' .env || true; } | tail -1 | cut -d= -f2- | tr -d '"'"'"'')
   fi
   if [ -n "$explicit" ]; then
     export COMPOSE_PROFILES="$explicit"
     return
   fi
   local project running base detected="" p only s
-  project="${COMPOSE_PROJECT_NAME:-$(grep -E '^COMPOSE_PROJECT_NAME=' .env 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '"'"'"'')}"
+  project="${COMPOSE_PROJECT_NAME:-$( { grep -E '^COMPOSE_PROJECT_NAME=' .env 2>/dev/null || true; } | tail -1 | cut -d= -f2- | tr -d '"'"'"'')}"
   project="${project:-$(basename "$PWD")}"
   running=$(docker ps --filter "label=com.docker.compose.project=$project" \
               --format '{{.Label "com.docker.compose.service"}}' | sort -u)
