@@ -29,7 +29,7 @@
   #   NPM_FETCHER_VERSION=2 nix shell --impure --expr 'import ./nixpkgs.nix {}' \
   #     prefetch-npm-deps -c prefetch-npm-deps sogo6-ui/package-lock.json
   # When the lock changes, nix-build reports the new hash (hash mismatch).
-  npmDepsHash ? "sha256-p3oZkbvU7EqsmFJPcqEP21coyf5txQ6Ffk5yqq5GvXg=",
+  npmDepsHash ? "sha256-MwRWgnl+ll9+pb3kn+5esvDhAS0BgP04PWmKzVLqQrc=",
   # Development shortcut: a cache directory written by
   # `prefetch-npm-deps <lockfile> <outdir>` to use directly.
   npmDeps ? null,
