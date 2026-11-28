@@ -102,6 +102,15 @@ push), not a failure.
 - UI: jest + React Testing Library, files next to the code as
   `__tests__/*.test.tsx`. These suites use jest globals — run them with
   `npx jest <path>`, not vitest.
+- UI test realms: `sogo6-ui/jest.global-polyfills.cjs` is the single table of
+  Node globals the jest realms lack (`AsyncLocalStorage` is not a Node global
+  on v20 or v22, and jsdom never has it). It is installed in the parent
+  (`jest.config.mjs`, *before* `next/jest.js` creates Next's ALS singletons)
+  and in every worker (`jest.setup.ts`). Do not polyfill in tests by hand —
+  add a row. `JEST_NO_GLOBAL_POLYFILLS=1` (or the `workflow_dispatch` toggle
+  `ui_no_global_polyfills`) disables all of them on purpose, e.g. to confirm a
+  `Invariant: AsyncLocalStorage accessed in runtime where it is not available`
+  really comes from here.
 - `flask-smorest` validates the request body (`@blp.arguments`) **before**
   the view body runs. A test that asserts a handler-internal rejection
   (e.g. a scope `403`) must send a schema-valid payload, otherwise the
