@@ -95,6 +95,7 @@ services:
       SOGO_P_LOGIN_IP_WINDOW: "60"
       SOGO_SMTP_SERVER: ${SOGO_SMTP_SERVER:-sogo6-stalwart}
       SOGO_SMTP_PORT: ${SOGO_SMTP_PORT:-25}
+      SOGO_SMTP_FROM: ${SOGO_SMTP_FROM:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       SOGO_LOG_LEVEL: ${SOGO_LOG_LEVEL:-info}
       SOGO_JSON_LOG: ${SOGO_JSON_LOG:-1}
