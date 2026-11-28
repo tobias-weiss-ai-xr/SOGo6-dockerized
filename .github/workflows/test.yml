@@ -164,8 +164,32 @@ jobs:
       - name: Run UI unit tests
         run: |
           cd sogo6-ui
-          npx jest --passWithNoTests --maxWorkers=2
-
+          # TEMP-DIAG (AsyncLocalStorage invariant): runs inside every jest worker
+          # (setupFilesAfterEnv), logs who loads work-async-storage-instance.js.
+          cat > /tmp/als-diag.cjs <<'EOF'
+          Error.stackTraceLimit = 80
+          const fs = require('fs'), Module = require('module'), log = () => process.env.ALS_DIAG_LOG || '/tmp/als-diag.log'
+          const orig = Module._load
+          Module._load = function (request, parent, isMain) {
+            const r = orig.call(this, request, parent, isMain)
+            if (/app-render\/work-async-storage-instance\.js$/.test(request) && parent && !parent.__alsDiag) {
+              parent.__alsDiag = true
+              fs.appendFileSync(log(), `\n[ALS-LOAD pid=${process.pid} thread=${require('worker_threads').threadId} ALS=${typeof globalThis.AsyncLocalStorage} window=${typeof window}]\n`
+                + new Error('ALS-LOAD-STACK').stack.split('\n').slice(2, 70).join('\n') + '\n')
+            }
+            return r
+          }
+          process.on('uncaughtException', function (err) {
+            if (err && /AsyncLocalStorage/.test(String(err.message))) fs.appendFileSync(log(), '\n[ALS-UNCAUGHT]\n' + err.stack + '\n')
+          })
+          EOF
+          export ALS_DIAG_LOG="$RUNNER_TEMP/als-diag.log"
+          set +e
+          npx jest --passWithNoTests --maxWorkers=2 --setupFilesAfterEnv="$PWD/jest.setup.ts" --setupFilesAfterEnv=/tmp/als-diag.cjs
+          code=$?
+          set -e
+          echo "--- ALS-DIAG BEGIN ---"; cat "$RUNNER_TEMP/als-diag.log" 2>/dev/null || echo "(no ALS loads recorded)"; echo "--- ALS-DIAG END ---"
+          exit $code
       - name: Build UI
         run: |
           cd sogo6-ui
