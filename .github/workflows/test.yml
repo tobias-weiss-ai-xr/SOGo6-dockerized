@@ -298,7 +298,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: tobias-weiss-ai-xr/SOGo6-testsuite
-          token: ${{ secrets.CI_SUBMODULE_TOKEN }}
+          token: ${{ secrets.SOGO6_TESTSUITE_PAT }}
           path: SOGo6-testsuite
         env:
           GIT_ASKPASS: echo
