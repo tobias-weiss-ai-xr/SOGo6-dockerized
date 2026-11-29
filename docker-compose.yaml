@@ -662,7 +662,7 @@ services:
       no_proxy: "sogo6-server,localhost,127.0.0.1,172.16.0.0/12,172.20.0.0/16"
       NO_PROXY: "sogo6-server,localhost,127.0.0.1,172.16.0.0/12,172.20.0.0/16"
     ports:
-      - "127.0.0.1:9000:9000"  # bind localhost by default; front with a reverse proxy for remote agents
+      - "127.0.0.1:9000:9000"  # bind localhost by default; remote clients use the nginx front door (location /mcp in sogo6/nginx/nginx.conf)
     networks:
       - sogo6-net
     depends_on:

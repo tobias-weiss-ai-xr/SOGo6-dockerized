@@ -41,9 +41,17 @@ the HTTP `Authorization` header. The sidecar:
 - forwards it verbatim (never inspects, never stores it);
 - answers `S000208 "Missing bearer token"` if no `Authorization` header is present.
 
-> ⚠️ The MCP endpoint is bound to `127.0.0.1:9000` by default. Front it with a reverse proxy
-> (and TLS) before exposing it to remote agents. Never expose it unauthenticated: the tools are
-> thin proxies over the user's mailbox.
+The facade behind it enforces the credential: an invalid token is `S000512 "API Token Is
+Invalid"`, and a token without the scope an action requires is `S000513 "API Token Scope
+Insufficient"` (e.g. a `mail:read` token calling `mail.send`). All three are verified end to end
+by `deploy/ci/mcp-gate.py`.
+
+> ⚠️ Compose publishes the endpoint on `127.0.0.1:9000` only. For remote clients (Open WebUI,
+> IDEs, agents) use the nginx front door: `sogo6/nginx/nginx.conf` routes `location /mcp` to
+> the sidecar over TLS. There is deliberately no `auth_request` on that location — the sidecar
+> is identity-transparent and the facade refuses a missing or invalid bearer itself — so the
+> exposure is exactly as safe as the facade's token enforcement. Never add a second, anonymous
+> route to `/mcp`: the tools are thin proxies over the user's mailbox.
 
 ## Running
 
@@ -83,8 +91,18 @@ claude mcp add sogo6 --transport http --url http://127.0.0.1:9000/mcp \
 ```
 
 Same pattern for any streamable-HTTP MCP client (Cursor, custom agents, etc.): set the
-`Authorization` header to the user's SOGo6 bearer token (from `POST /api/user/v1/auth/login`, or a
-`make-token`/impersonation token).
+`Authorization` header to the user's SOGo6 bearer token. Two kinds work, and they differ in
+what the tools can do:
+
+- **API token (`sogo_…`)** — the right choice for a persistent client. Create it as the user
+  with `POST /api/user/v1/api-tokens` (`{"label": "…", "scopes": ["mail:read", "calendar:read", "contacts:read"]}`;
+  add `mail:send`/`calendar:write`/`contacts:write` only if the client should write). It is
+  scoped and long-lived, and the token carries the creator's mail login, so mail and calendar
+  tools act as that user.
+- **Login voucher (`jwt_token` from `POST /api/user/v1/auth/login`)** — short-lived; fine for
+  a quick smoke test, impractical for a configured client.
+
+Either way the client only ever sees the mailbox of the user the token belongs to.
 
 ### Raw smoke (no client needed)
 
