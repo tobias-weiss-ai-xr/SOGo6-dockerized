@@ -219,6 +219,32 @@ class TestToolParity:
         )
         assert url == "/agent/mail/folders/a%2Fb%3Fc%26d/messages/42"
 
+    def test_register_rejects_unsafe_action_id(self):
+        """A tampered manifest entry must not reach exec() codegen."""
+        bad = _manifest()
+        bad["data"]["actions"].append(
+            {"id": "evil; import os", "method": "GET", "path": "/api/user/v1/agent/mail/folders", "scope": "mail:read", "description": "x"}
+        )
+        with pytest.raises(ValueError):
+            server._register_tools(bad)
+
+    def test_register_rejects_unsafe_path_param(self):
+        """Path param names become Python identifiers in exec(); reject non-identifiers."""
+        bad = _manifest()
+        bad["data"]["actions"].append(
+            {"id": "mail.evil", "method": "GET", "path": "/api/user/v1/agent/x/{a: str; import os}", "scope": "mail:read", "description": "x"}
+        )
+        with pytest.raises(ValueError):
+            server._register_tools(bad)
+
+    def test_register_rejects_unsafe_method(self):
+        bad = _manifest()
+        bad["data"]["actions"].append(
+            {"id": "mail.evil2", "method": "TRACE\r\n", "path": "/api/user/v1/agent/mail/folders", "scope": "mail:read", "description": "x"}
+        )
+        with pytest.raises(ValueError):
+            server._register_tools(bad)
+
 
 class TestTokenPassthrough:
     def test_missing_token_reported(self, monkeypatch):

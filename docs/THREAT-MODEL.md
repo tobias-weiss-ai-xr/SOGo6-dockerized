@@ -100,6 +100,10 @@ agent action facade + MCP sidecar from 2026-11-27)
 | SEC-04 | Default admin password `admin` in shipped config | **Critical** | ✅ Fixed (startup guard) |
 | SEC-05 | No security headers on live site | **High** | ✅ Fixed (Traefik middleware) |
 | SEC-06 | Trivy CI gate `continue-on-error: true` | Medium | ✅ Fixed |
+| SEC-07 | LDAP filter injection in `ModuleGroup.user_dn_from_email` — student-group enroll/drop interpolated the raw email local-part, so `x*)(uid=admin@…` resolved *another* user's DN into group membership | **High** | ✅ Fixed 2026-11-29 (`d2a726d`, `ldap_escape`, no wildcard; regression tests in `tests/test_module/test_admin/test_module_group.py`) |
+| SEC-08 | MCP sidecar codegen `exec()` trusted manifest path-param names / action ids without validation | Low (source is our own ACTIONS registry/snapshot, but a tampered snapshot = boot-time code exec) | ✅ Fixed 2026-11-29 (identifier allowlist `_SAFE_IDENT`/`_SAFE_ACTION_ID` + method allowlist in `_register_tools`; reject tests in `test_server.py`) |
+
+Known limitation, accepted: `app/utils/cache/redis_cache.py` falls back to `pickle.loads` for non-JSON values. Redis is an internal compose-network store written only by the app itself, so there is no attacker-controlled write path today; migrating to JSON-only is a hardening item, not an incident.
 
 ## Risk Acceptance
 

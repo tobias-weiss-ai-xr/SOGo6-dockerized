@@ -45,6 +45,11 @@ mcp = FastMCP(
 )
 
 _PATH_PARAM = re.compile(r"\{([^}]+)\}")
+# Codegen safety: only these identifiers may become Python parameter names in
+# _make_tool's exec(). Anything else (e.g. a tampered manifest snapshot entry
+# like "x: str; import os") is rejected before code is generated.
+_SAFE_IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_SAFE_ACTION_ID = re.compile(r"^[a-z0-9]+(\.[a-z0-9_]+)*$")
 
 
 def _forward(method: str, path_template: str, payload: dict[str, Any]) -> Any:
@@ -108,9 +113,14 @@ def _register_tools(manifest: dict) -> int:
     for action in manifest.get("data", {}).get("actions", []):
         action_id: str = action["id"]
         method: str = action["method"]
+        if not _SAFE_ACTION_ID.match(action_id) or method.upper() not in {"GET", "POST", "PUT", "PATCH", "DELETE"}:
+            raise ValueError(f"refusing to register unsafe manifest action: {action_id!r} {method!r}")
         # manifest paths are absolute; API_URL already carries the mount prefix
         template: str = re.sub(r"^/api/user/v1", "", action["path"])
         path_params = _PATH_PARAM.findall(template)
+        for p in path_params:
+            if not _SAFE_IDENT.match(p):
+                raise ValueError(f"refusing unsafe path parameter {p!r} in {action_id!r}")
         description: str = f"{action['description']} (scope: {action['scope']})"
 
         fn = _make_tool(method, template, path_params)
