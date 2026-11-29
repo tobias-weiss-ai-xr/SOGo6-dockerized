@@ -139,3 +139,10 @@ session — before that, every token-driven mail read failed `S000310`).
 External watch: upstream SOGo (Alinto/sogo) had **no open MCP/agent/API-token issues** as of
 2026-11-29 — this integration is not tracking an upstream feature. Full reference list with links
 is in [`deploy/sogo6-mcp/README.md`](../deploy/sogo6-mcp/README.md) ("Security model").
+
+## Round-2 adjudications (2026-11-29, bug-hunt saturation)
+
+- `ApiApiTokens.py` bare `except Exception` sites: skip malformed rows / log-and-continue, always return a structured S000xxx envelope — no bare 500. Accepted.
+- `BackupService.py` `SELECT * FROM "{table}"`: table names come from the DB's own `pg_tables` listing and are double-quoted; not attacker-controlled. Accepted (admin-only dump).
+- `ModuleGroup._member_dn` / `user_dn_from_uid`: no production callers (only a test alias) — dead path; flagged as cleanup candidate, not an incident.
+- Live prod sweep after SEC-09/10/11 fixes (committed): 14 GET agent actions, 11 POST actions ×2 edge bodies, 14 user-surface endpoints, 4 MCP tools end-to-end — zero unexplained 5xx.
