@@ -112,7 +112,7 @@ Known limitation, accepted: `app/utils/cache/redis_cache.py` falls back to `pick
 
 | Risk | Reason | Review Date |
 |------|--------|-------------|
-| JWT in localStorage (S-2) | Common pattern for SPAs; mitigated by CSP and short TTL | 2027-01 |
+| JWT in localStorage (S-2) | Common pattern for SPAs; **CSP now shipped (SEC-13, `d610e44`)** + short TTL; residual risk documented in GDPR gap G2 | 2026-11-29 |
 | No global API rate limit (D-2) | Traefik-level rate limiting can be added; login is the primary attack surface | 2027-01 |
 | MFA not enforced (E-4) | Domain setting — operator decision; documented in process.conf | 2027-01 |
 
@@ -145,4 +145,22 @@ is in [`deploy/sogo6-mcp/README.md`](../deploy/sogo6-mcp/README.md) ("Security m
 - `ApiApiTokens.py` bare `except Exception` sites: skip malformed rows / log-and-continue, always return a structured S000xxx envelope — no bare 500. Accepted.
 - `BackupService.py` `SELECT * FROM "{table}"`: table names come from the DB's own `pg_tables` listing and are double-quoted; not attacker-controlled. Accepted (admin-only dump).
 - `ModuleGroup._member_dn` / `user_dn_from_uid`: no production callers (only a test alias) — dead path; flagged as cleanup candidate, not an incident.
-- Live prod sweep after SEC-09/10/11 fixes (committed): 14 GET agent actions, 11 POST actions ×2 edge bodies, 14 user-surface endpoints, 4 MCP tools end-to-end — zero unexplained 5xx.
+- Live prod sweep after SEC-09/10/11 fixes (committed): 14 GET agent actions, 11 POST actions ×2 edge bodies, 14 user-s
+
+## Deep-security review (2026-11-29, round 3) — SEC-12/13 + verified-safe sweep
+
+New findings from source + targeted tests (not just live probing):
+
+| ID | Finding | Severity | Fix / status |
+|----|---------|----------|--------------|
+| SEC-12 | **SSRF via web-push subscription endpoint** — `POST /api/user/v1/push/subscribe` stored an arbitrary `endpoint` that the server later `urllib.request.urlopen()`ed with **no** SSRF guard (default urllib handlers even allow `file://`/`ftp://`). Any authenticated user could make the server POST into the internal network / metadata endpoints. | **High** | ✅ Fixed `4a0134a`: `app/utils/net/ssrf.py::require_public_https_url` (https-only; rejects loopback/link-local/reserved/multicast/private incl. `169.254.x.x` after resolution) enforced on subscribe **and** at send time in both `PushService` copies. `tests/test_api/test_push_ssrf.py` (16 tests); old push tests repointed off IANA test-domain hosts. |
+| SEC-13 | **Mail-HTML stored XSS (regex sanitizer bypass)** — `sanitizeEmailHtml` was regex-based; `href="java&#x73;cript:alert(1)"` (entity-encoded) and `href=" javascript:alert(1)"` (leading whitespace) bypassed the block → click-XSS from hostile mail. Also **no CSP** existed despite the risk acceptance row claiming one. | **High** | ✅ Fixed `d610e44` (sogo6-ui): DOMPurify real-parser sanitizer (entity decoding first), `FORBID_TAGS` script/style/iframe/object/embed/form/meta/base/link/svg/math/template, `data:` restricted to `data:image/*` (node hook); CSP added to `next.config.mjs` (`default-src 'self'`, `script-src 'self'`, `img-src 'self' data: blob: https:`, `frame-ancestors 'none'`, …). `sanitize.test.ts` (9 XSS cases), 1475 mail UI tests green. |
+| W-1 | `ApiOpenCloud /files/browse` interpolated raw user `path`/`type` into an internal HTTP URL (query-param smuggling into the trusted intercom service) | Low | ✅ Fixed `4a0134a`: `urllib.parse.quote(..., safe='')` |
+
+Reviewed-and-cleared this round (no defect):
+- **SQL**: all f-string queries build identifiers from hardcoded module constants or validated `REX_VALID_NAMES` (`^[A-Za-z_0-9]+$`, `Table.py`) + parameterised values; `ClientMySQL.build_query` validates limit/offset as ints and columns via `_col_ref`; `BackupService` table names come from the DB's own `pg_tables` (recorded in round-2). No user-controlled table/column reaches SQL.
+- **eval/exec/pickle**: only MCP-sidecar `exec` (SEC-08 hardened) and `pickle.loads` fallback in the internal Redis cache (documented, accepted).
+- **File upload/downloads**: attachment bytes are streamed from `BytesIO` (no filesystem path from user input → no traversal); `download_name` handled by Werkzeug (CRLF-safe in Content-Disposition); calendar/contact uploads validate MIME against an allowlist; `MAX_CONTENT_LENGTH` set.
+- **SSRF in other outbound fetchers**: calendar `IcsFetcher` has strict HTTPS + private-IP rejection + DNS-rebinding pin (trusted-host waiver only for operator-curated edge); `ApiImportExport` calls the hardcoded `graph.microsoft.com` host with the user's own token (no SSRF); `AIService` targets the operator-configured local Ollama only.
+- **AuthN/Z**: admin blueprints gated by `before_request` (rejects `AdminAnonymous`); impersonation tokens admin-only and target-resolved through the directory; API-token scopes enforced per route (`mail:read` token cannot call `contacts.search` — proven live); logout revokes the JWT session; CORS restricted to the public base URL with no wildcard.
+- **Rate limiting** on login (SOGO_P_LOGIN_IP_MAX=20/60s, verified live).urface endpoints, 4 MCP tools end-to-end — zero unexplained 5xx.

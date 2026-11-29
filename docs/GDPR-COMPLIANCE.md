@@ -90,7 +90,7 @@ Added to `docs/INCIDENT-RESPONSE.md` (this change):
 | # | Gap | Standard art. | Severity | Owner | Status |
 |---|---|---|---|---|---|
 | G1 | No host-disk encryption (plain ext4 for all volumes + backups) | 32(1)(d) | 🔴 High | HRZ infra / Tobias | 🔵 Open → issue; confirm VM-level encryption or enable LUKS |
-| G2 | JWT + refresh token in `localStorage` (XSS-stealable) | 32 | 🟠 Med | stack | mitigation: short TTL, CSP, httpOnly-cookie migration planned; document accepted residual → THREAT-MODEL A-section |
+| G2 | JWT + refresh token in `localStorage` (XSS-stealable) | 32 | 🟠 Med | stack | ✅ CSP shipped (`d610e44`) + DOMPurify mail sanitizer (SEC-12/13 closed the vector); residual = migrate to httpOnly cookies |
 | G3 | Smarthost `smtp.tobias-weiss.org` lacks documented AVV / TLS-Submission proof | 28, 32 | 🟠 Med | Tobias | 🔵 Open → issue |
 | G4 | No privacy notice / imprint in UI | 13/14, TDDDG | 🟠 Med | DSB + Tobias | 🔵 Template added (`docs/PRIVACY-NOTICE.md`); needs official text |
 | G5 | No self-service data export/erasure bundle | 15/17/20 | 🟠 Med | stack | 🔵 Open → roadmap |
@@ -102,7 +102,8 @@ Added to `docs/INCIDENT-RESPONSE.md` (this change):
 
 1. **Backup encryption at rest** (AES-256-GCM, HKDF-scoped key, dir 0700/files 0600, encrypted flag in manifest, transparent restore, tamper-refusal preserved, legacy-plaintext restore kept) — `BackupService` + `crypto_utils.encrypt_bytes/decrypt_bytes` + `tests/test_api/test_backup_encryption.py` (3 tests).
 2. **Audit-log time-based retention** (`SOGO_AUDIT_RETENTION_DAYS`) — `ApiAuditLog.audit()` + `tests/test_api/test_audit_retention.py` (2 tests).
-3. `.env.example` documents both knobs. Existing backup tests pinned to explicit plaintext mode.
+3. **`docs/GDPR-COMPLIANCE.md` gap register** — host-disk encryption (G1), smarthost AVV (G3), privacy notice (G4), self-service export (G5).
+4. **Deep-security round 3 (SEC-12/13)** — SSRF guard on web-push endpoints, DOMPurify mail-HTML sanitizer + CSP; details in `docs/THREAT-MODEL.md` § Deep-security review.
 
 ## Verdict
 
