@@ -242,7 +242,7 @@ jobs:
 
       - name: Start stack
         run: |
-          docker compose --profile db-mariadb --profile auth-ldap --profile mail-stalwart up -d
+          docker compose --profile db-mariadb --profile auth-ldap --profile mail-stalwart --profile agents up -d
           echo "Waiting for all services (redis, mariadb, ldap, stalwart, server)..."
           timeout 360 bash -c '
           for i in $(seq 1 72); do
@@ -279,6 +279,22 @@ jobs:
         run: |
           ./deploy/stalwart-post-upgrade.sh
           SENDER_PASS=noreply123 RCPT_PASS=password123 python3 deploy/ci/mail-flow-gate.py
+
+      # MCP gate: the sogo6-mcp sidecar (--profile agents) mirrors the agent
+      # facade 1:1. initialize + 27 tools from the manifest, a per-user sogo_
+      # token reads as that user, and the negative controls through the same
+      # door (no bearer / garbage bearer refused; read token cannot send).
+      # Prod runs this same script against the nginx front door.
+      - name: MCP gate (tools from manifest, per-user token, auth enforced)
+        run: |
+          for i in $(seq 1 30); do
+            curl -s -o /dev/null --max-time 3 -X POST -H 'Content-Type: application/json' \
+              -H 'Accept: application/json, text/event-stream' \
+              -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"wait","version":"0"}}}' \
+              http://127.0.0.1:9000/mcp && break
+            sleep 2
+          done
+          USER_PASS=password123 python3 deploy/ci/mcp-gate.py
 
       - name: Wait for readiness
         # Host-reachability of the published :5001 is a real precondition for
