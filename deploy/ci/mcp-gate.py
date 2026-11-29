@@ -4,8 +4,9 @@
 Proves, in order, with nothing but the stdlib:
   1. initialize + tools/list  -> a session and exactly EXPECTED_TOOLS tools,
      generated from the agent manifest (the facade's ACTIONS registry).
-  2. a per-user sogo_ token (minted here via login -> POST /api-tokens) can read
-     as that user through a tool call.
+  2. a per-user sogo_ token (minted here via login -> POST /api-tokens, revoked
+     at the end) reads as that user: contacts, and mail folders through IMAP -
+     the check that catches a token whose user session lacks the mail login.
   3. negative controls through the SAME door: no bearer -> S000208, garbage
      bearer -> S000512. A proxy that drops the Authorization header, or an MCP
      that forgot to forward it, fails here loudly instead of passing silently.
@@ -94,10 +95,23 @@ def _mint_token(voucher, scopes=("mail:read", "calendar:read", "contacts:read"))
     status, _, text = _post(f"{API_URL}/api-tokens", {"label": "mcp-gate", "scopes": list(scopes)},
                             {"Authorization": f"Bearer {voucher}"})
     try:
-        d = json.loads(text)["data"]["token"]
+        d = json.loads(text)["data"]
+        return status, d["token"], d["id"]
     except (KeyError, TypeError, ValueError):
-        d = None
-    return (status, d) if d else (status, None)
+        return status, None, None
+
+
+def _revoke_token(voucher, token_id):
+    """DELETE /api-tokens/{id}: a gate run must not leave credentials behind on a live box."""
+    req = urllib.request.Request(f"{API_URL}/api-tokens/{token_id}", method="DELETE",
+                                 headers={"Authorization": f"Bearer {voucher}"})
+    try:
+        with urllib.request.urlopen(req, timeout=30, context=_ctx) as r:
+            return r.status
+    except urllib.error.HTTPError as e:
+        return e.code
+    except (urllib.error.URLError, OSError):
+        return 0
 
 
 def main() -> int:
@@ -149,13 +163,24 @@ def main() -> int:
     checks += 1
 
     # ── 3. a real per-user read with a freshly minted scoped token ───────────
-    status, token = _mint_token(voucher)
+    status, token, token_id = _mint_token(voucher)
     if not token:
         _fail(f"POST /api-tokens -> HTTP {status}, no token returned")
     code = _tool_error_code(sess, READ_TOOL, READ_ARGS, f"Bearer {token}")
     if code != "S000000":
         _fail(f"{READ_TOOL} with a valid read token -> {code}, expected S000000")
     print(f"{READ_TOOL} with a per-user sogo_ token -> S000000")
+    checks += 1
+
+    # The regression this gate exists for: the token must carry the user's mail
+    # login, or every mail/calendar read fails with S000310 while auth and
+    # scope checks pass (IMAP asked to log in as ""). The stack's test user has
+    # a real mailbox (mail-flow-gate delivers into it), so folders must list.
+    code = _tool_error_code(sess, "mail.folders.list", {}, f"Bearer {token}")
+    if code != "S000000":
+        _fail(f"mail.folders.list with a mail:read token -> {code}, expected S000000 "
+              f"(S000310 = token user lacks the IMAP login, the user session is not credential-complete)")
+    print("mail.folders.list with the token -> S000000 (IMAP login carried by the token)")
     checks += 1
 
     # ── 4. scope enforcement through the same door: a read token must not send ─
@@ -165,6 +190,12 @@ def main() -> int:
         _fail(f"read-only token -> mail.send = {code}, expected S000513 (scope enforced)")
     print("read-only token -> mail.send S000513 (scope enforced)")
     checks += 1
+
+    # last use of the token is over: do not leave a credential behind on a live box
+    status = _revoke_token(voucher, token_id)
+    if status != 200:
+        _fail(f"DELETE /api-tokens/{token_id} -> HTTP {status} (gate token not revoked)")
+    print("gate token revoked")
 
     print(f"MCP gate PASSED: {checks} checks via {MCP_URL}")
     return 0
