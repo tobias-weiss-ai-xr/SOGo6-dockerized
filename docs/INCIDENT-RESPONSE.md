@@ -84,3 +84,42 @@ Use `scripts/notify-csirt.sh` to generate the notification document.
 - Security issues: https://github.com/tobias-weiss-ai-xr/SOGo6-dockerized/security/advisories/new
 - Maintainer: https://tobias-weiss.org
 - security.txt: https://sogo6.contextual-intelligence.org/.well-known/security.txt
+
+---
+
+# Breach Notification — GDPR Art. 33/34 & NIS2 (2026-11-29)
+
+Applies to personal-data breaches (Confidentiality, Integrity or Availability of
+personal data — Art. 4(12) GDPR). A backup that is lost in the clear is a
+breach; losing only ciphertext is not (Art. 34(3)(a)).
+
+## Timeline ladder (assessed in parallel, immediately after P1/P2 triage)
+
+| Channel | Deadline | Trigger | Recipient | Template |
+|---|---|---|---|---|
+| GDPR Art. 33 | **72 h** (with rationale if later) | C/I/A loss of personal data | Hess. Beauftragter für Datenschutz u. Informationsfreiheit | § below, plus `docs/GDPR-COMPLIANCE.md` § 8 |
+| GDPR Art. 34 | without undue delay | high risk to data subjects | affected users | plain-language notice, hotline, remedies |
+| NIS2 | **24 h early warning**, **72 h full report**, 1 month final | significant incident of the underlying service (university as important entity) | BSI / national CSIRT + HRZ security (infra operator) | BSI platform / HRZ process |
+
+> Coordination: in a university context the HRZ is the infrastructure operator;
+> its security team leads, the stack owner provides technical details. Never
+> notify supervisors about technical root causes not yet confirmed.
+
+## GDPR Art. 33 notification contents
+
+- nature of the breach incl. categories & approx. number of data subjects / records;
+- contact of the data-protection officer (DSB) + security contact;
+- likely consequences; measures taken or proposed.
+
+## Breach register (Art. 33(5))
+
+Maintain a running register: date, facts, effects, remedial action, notification
+decisions. The audit log (`/api/admin/v1/audit-log`, SIEM export) is the
+technical evidence base; retention per `SOGO_AUDIT_RETENTION_DAYS`.
+
+## Evidence helpers in this repo
+
+- backups: encrypted artifacts + sha256 manifest — `verify`/`restore` (tamper gate);
+  decryptable only with `SOGO_AES_ENC_KEY` → document key custody/rotation.
+- audit trail: hash-chained `_AUDIT_ZSET` + CEF/NDJSON export.
+- incident template: sections above (CRA) reused, fields extended with GDPR/NIS2.
