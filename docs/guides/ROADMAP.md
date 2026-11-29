@@ -1,6 +1,6 @@
 # SOGo 6 — Roadmap
 
-**Last updated:** 2026-11-28 · **Production:** vhrz2392 (8 services,
+**Last updated:** 2026-11-29 · **Production:** vhrz2392 (8 services,
 gitops, Nix-built images) · **CI:** 5/5 jobs green on `main`
 
 This roadmap tracks work, not features. The feature catalogue — what
@@ -15,7 +15,7 @@ what this page is about.
 | Core mail / calendar / contacts / tasks / notes | In daily use on vhrz2392; protocol parity tracked against a SOGo5 reference (`SOGo6-testsuite`) |
 | Auth: LDAP, SAML2 federation, WebAuthn, API tokens, S/MIME, PGP | Implemented; LDAP is the production path, the rest have unit coverage only |
 | Stalwart mail server | Runs the `stalwart-rewrite` 1.2.x fork (Nix image); registry bootstrap is automated (`deploy/stalwart-post-upgrade.sh`), SMTP→IMAP flow is a CI gate |
-| Agent action layer | Facade + MCP sidecar + UI executor shipped (`2026-11-27-agent-action-layer`); AI features behind it are admin-panel-only |
+| Agent action layer | Facade + MCP sidecar + UI executor shipped (`2026-11-27-agent-action-layer`); MCP routed via nginx `/mcp` on vhrz2392 (loopback `https://127.0.0.1:9443/mcp`); `sogo_` tokens read mail+calendar since server `ee9a32777` (deployed 2026-11-29, A/B-proven); 7-check `deploy/ci/mcp-gate.py` green in CI; AI features behind it are admin-panel-only |
 | Build & deploy | Nix images keyed on lockfile hashes; gitops via cron + Ansible role; CVE bumps in lockfiles flow to Trivy |
 | Admin surface | ~50 admin_panel routes exist. ~16 admin APIs have **no tests** (see below) |
 | Broad-but-shallow verticals | HIPAA, eIDAS, Matrix, MobileApp, Helpdesk, CRM-light, Workflow builder, Student groups, Donor mgmt, Volunteering: API + page, no tests, never deployed |
@@ -29,7 +29,11 @@ Everything here is a concrete gap surfaced by production or CI.
 
 | # | Item | Why | Done when |
 |---|------|-----|-----------|
-| 1 | **Deploy the CI-green images to vhrz2392** | Server `fbadc7e`, UI `067b788` carry the CVE bumps + the test fix; prod still runs `eca3d0c37` / `81116927` | `docker ps` shows the new tags; mail-flow gate passes against the box |
+| 1 | ~~Deploy the CI-green images to vhrz2392~~ **done 2026-11-29** | Server `ee9a32777` (CVE bumps + token-mail fix), UI `067b7880f`, MCP `79f84ef` all live; A/B on the box: same `sogo_` token → `S000000` + folders on the new image vs `S000310` on the old | `docker ps` shows `ee9a32777-nix`; `mcp-gate.py` 7/7 via the nginx front door; CI 5/5 on `3a92f88` |
+| 8 | **External ingress for `/mcp` (Open WebUI at ai.openedusuite.org)** | SOGo6 nginx is loopback-only on the shared host; host `:443` belongs to another stack's proxy — `/mcp` is reachable on-box via `127.0.0.1:9443` only | Host-level ingress decision documented + implemented (port/vhost) | 
+| 9 | **Two-user identity-isolation proof on prod** | Token of user A must not read user B's mail/contacts (facade scopes are per-token-user, but never proven with two real users) | Scripted A/B with two LDAP users, both directions refused | 
+| 10 | **Prompt-injection hardening for agent reads** | 2026 research (arXiv:2507.02699 ESPI 73.5% ASR/16 CVEs; LLMail-Inject EMNLP'26; AgentPhishing arXiv:2610.31404): mail content in model context is the top email-agent attack. See `docs/THREAT-MODEL.md` A-3 | Read-only tokens by default for agents, per-call confirmation on writes, injection screening on the mail path (ties into #4 DMARC/DKIM/SPF + gateway) | 
+| 11 | **OpenSpec design for the Open WebUI integration** | Prototype path (per-user `sogo_` tokens) is live; full design (identity, ingress, confirmation UX, watch open-webui#34699/#34743/#35098/#35217) needs approval | `openspec/changes/…` approved + implemented | 
 | 2 | **Make `SOGo6-testsuite` a real CI gate** | Its checkout is `continue-on-error` today — a dead PAT silently skips the parity suite | Checkout uses a PAT with repo scope (or `GITHUB_TOKEN` with org access); step fails the job |
 | 3 | **Tests for the untested admin APIs** | `MatrixChat`, `MobileApp`, `HipaaCompliance`, `StudentGroups`, `WorkflowBuilder`, `QuickActions`, `Helpdesk`, `CrmLight`, `FileSharing`, `DbMigration`, `DnsWizard`, `ImportExport`, `ApprovalWorkflows`, `ConfigAsCode`, `OAuthProvider`, `OpenCloud` — 0 test files each | Each has at least auth + happy-path + one rejection test; coverage gate in `make test` |
 | 4 | **DMARC/DKIM/SPF on the dev stack and prod** | `docs/guides/dmarc-todo.md` is a 306-line unchecked checklist; the DNS wizard exists but the stack itself doesn't sign | Stalwart signs with DKIM, SPF/DMARC evaluated; `dmarc-todo.md` reduced to the done list |

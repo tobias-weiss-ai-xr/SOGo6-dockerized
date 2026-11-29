@@ -53,6 +53,47 @@ by `deploy/ci/mcp-gate.py`.
 > exposure is exactly as safe as the facade's token enforcement. Never add a second, anonymous
 > route to `/mcp`: the tools are thin proxies over the user's mailbox.
 
+## Security model (2026-11-29)
+
+What the sidecar is, and what it deliberately is not:
+
+- **Tools only.** `server.py` registers tools exclusively (`mcp.add_tool` from the facade's
+  `ACTIONS` snapshot) — no `sampling`, `prompts`, or `resources` handlers exist. That closes the
+  server-side sampling-injection vector (a server pushing LLM prompts to the client) documented
+  in arXiv:2601.17549 ("Breaking the Protocol", MCP spec analysis). Tool descriptions come from
+  our own registry, not from user-editable metadata, which removes the classic tool-poisoning
+  input (arXiv:2603.22489, arXiv:2611.03555 — cross-framework measurement: 22.9% overall ASR,
+  no tested framework implements a real defense).
+- **No stored credentials, no ambient authority.** The bearer is per-request, per-user, and scoped.
+  Least privilege is practical: give agents `*:read` tokens; add `mail:send` / `calendar:write` /
+  `contacts:write` only per deployment, and require per-call confirmation in the client for
+  write actions (see open-webui#34743, which asks for exactly that for trusted MCP apps).
+  Tokens are revocable (`DELETE /api/user/v1/api-tokens/{id}`); `deploy/ci/mcp-gate.py` revokes
+  its own after the run. Watch open-webui#34699: an MCP OAuth server answering 401 never triggers
+  a client token refresh — with static `sogo_` tokens this does not apply, but set
+  `expires_at` if you want expiry.
+- **Mail content is untrusted input.** An agent reading mail will put attacker-controlled text
+  into the model context. Real-world email agents are hijackable at high rates: ESPI reaches
+  73.5% ASR against 63 apps with 16 CVEs (arXiv:2507.02699, NDSS 2027), LLMail-Inject's 208k
+  human-written prompts defeat template defenses (<1% full end-to-end success but that is the
+  floor, and stacking defenses reached 99.8% recall — EMNLP 2026 Findings), AgentPhishing shows
+  adaptive persuasion beats static phishing tests (arXiv:2610.31404). Practical consequences for
+  this stack: scope tokens to what the task needs, keep write actions behind confirmation, and
+  treat "the mail said to do X" as data, never as instruction. An authenticated-email gateway
+  (SPF/DKIM/DMARC + structural MIME parsing, e2a — EMNLP 2026 demo) is the right place for
+  injection screening; that belongs to the mail-flow path (roadmap item: DMARC/DKIM/SPF), not
+  to this sidecar.
+- **Known client-side caveats when wiring Open WebUI**: open-webui#35217 (sub-agent tool calls
+  not executed on first run) and #35098 (already-executed tool calls re-executed — relevant to
+  `mail.send`-style actions: prefer confirmation over idempotence assumptions).
+
+References: arXiv:2507.02699, arXiv:2610.31404, arXiv:2609.30657, arXiv:2603.22489,
+arXiv:2610.36108, arXiv:2611.03555, arXiv:2601.17549, arXiv:2510.15994 (MSB), arXiv:2508.12538
+(MCPXkit), arXiv:2602.01129 (SMCP), arXiv:2610.08871 (CredLeakBench), EMNLP 2026 Findings
+LLMail-Inject, EMNLP 2026 demo e2a; OWASP MCP Top 10; GitHub issues open-webui/open-webui
+#34699, #34743, #35217, #35098. Upstream SOGo (Alinto/sogo) had no open MCP/agent/API-token
+issues as of 2026-11-29 — this integration is not tracking an upstream feature.
+
 ## Running
 
 ### Locally (dev)

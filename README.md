@@ -246,12 +246,24 @@ contacts (CRUD/search) and AI assist (summarize/suggest-reply/natural-language s
 
 - **Single source of truth**: every action is registered in the facade's `ACTIONS` registry and
   advertised through `GET /api/user/v1/agent/manifest` (scopes, methods, paths, descriptions).
-- **Auth**: API-token bearer tokens (`sogo_…` user, `sogoimp_…` impersonation) with explicit
-  scopes (`read` / `write` / `admin` / domain-specific) — see `docs/specs` and the agent-auth
-  spec. The facade **never** serves anonymous calls; missing/invalid bearer → `S000203`/`S000510`.
+- **Auth**: API-token bearer tokens (`sogo_…` user tokens, `sogoimp_…` impersonation) with explicit
+  scopes (`mail:read`, `mail:send`, `calendar:read`, `contacts:read`, …) — see `docs/specs` and
+  the agent-auth spec. The facade **never** serves anonymous calls; verified error codes:
+  missing bearer → `S000208`, invalid token → `S000512`, insufficient scope → `S000513`.
+  Mint a token as a logged-in user: `POST /api/user/v1/api-tokens` with
+  `{"label": "…", "scopes": ["mail:read", …]}` (the raw token is returned once; revoke with
+  `DELETE /api/user/v1/api-tokens/{id}`). A token carries the creator's mail login, so mail and
+  calendar tools act as that user — verified live on vhrz2392 (`mail.folders.list` → `S000000`).
 - **MCP sidecar** (`deploy/sogo6-mcp`, profile `agents`): exposes the whole facade as one MCP
-  tool per action on `127.0.0.1:9000`, forwarding the client's bearer token verbatim.
-  See [`deploy/sogo6-mcp/README.md`](deploy/sogo6-mcp/README.md).
+  tool per action (27 tools) on `127.0.0.1:9000`, forwarding the client's bearer token verbatim.
+  It registers **tools only** — no sampling/prompts/resources, and it holds no credentials.
+  On vhrz2392 the sidecar is additionally routed through the nginx vhost
+  (`location /mcp` in `sogo6/nginx/nginx.conf`), reachable as `https://127.0.0.1:9443/mcp`
+  (the container publishes loopback-only; external ingress is an open host-level decision).
+  CI gate: `deploy/ci/mcp-gate.py` — 7 checks (initialize, 27 tools, `S000208`/`S000512`
+  negatives, token reads incl. `mail.folders.list`, `S000513` scope refusal, token revoked),
+  green on `main`. See [`deploy/sogo6-mcp/README.md`](deploy/sogo6-mcp/README.md) and the
+  agent-layer section of [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md).
 - **UI assistant actions**: the AI panel can attach reviewable one-click actions (send draft,
   create event, create contact) executed through the same facade with the browser session.
 

@@ -1,9 +1,14 @@
 # SOGo6 Threat Model (STRIDE)
 
-**Date**: 2026-08-26
-**Scope**: SOGo6-dockerized stack (Flask API, Next.js UI, Stalwart mail, MariaDB, Redis, OpenLDAP)
+**Date**: 2026-08-26 (agent-layer section added 2026-11-29)
+**Scope**: SOGo6-dockerized stack (Flask API, Next.js UI, Stalwart mail, MariaDB, Redis, OpenLDAP,
+agent action facade + MCP sidecar from 2026-11-27)
 **Methodology**: STRIDE (Microsoft)
-**Version**: 1.0
+**Version**: 1.1
+
+> Note: the diagram below shows the 2026-08 Traefik topology. Production on vhrz2392 uses
+> **nginx** publishing the stack loopback-only (`80→127.0.0.1:18080`, `443→127.0.0.1:9443`);
+> the MCP sidecar is additionally routed as `location /mcp` on that vhost.
 
 ---
 
@@ -103,3 +108,27 @@
 | JWT in localStorage (S-2) | Common pattern for SPAs; mitigated by CSP and short TTL | 2027-01 |
 | No global API rate limit (D-2) | Traefik-level rate limiting can be added; login is the primary attack surface | 2027-01 |
 | MFA not enforced (E-4) | Domain setting — operator decision; documented in process.conf | 2027-01 |
+
+---
+
+## Agent action layer & MCP sidecar (2026-11-29)
+
+New surface since v1.0: MCP clients → nginx `location /mcp` (TLS, loopback-published on vhrz2392)
+→ `sogo6-mcp:9000` → facade `/api/user/v1/agent/*` → IMAP/CalDAV/CardDAV/DB, authenticated by a
+per-user `sogo_` bearer forwarded verbatim. Verified live: missing bearer `S000208`, invalid
+`S000512`, insufficient scope `S000513`; `mail.folders.list`/`calendar.events.list` with a
+scoped token → `S000000` (after sogo6-server `ee9a32777` persisted the mail logins in the user
+session — before that, every token-driven mail read failed `S000310`).
+
+| # | Threat | Research basis | Mitigation in this stack | Gap | Status |
+|---|--------|----------------|---------------------------|-----|--------|
+| A-1 | Tool poisoning: malicious instructions in tool metadata | arXiv:2603.22489, arXiv:2611.03555 (22.9% ASR across 12 frameworks; no framework defense), OWASP MCP Top 10 | Sidecar registers **tools only**, generated from the facade's own `ACTIONS` snapshot — descriptions are not user-editable; no `sampling`/`prompts`/`resources` handlers exist | Client-side validation still the host's job (Open WebUI) | ⚠️ Partial |
+| A-2 | Server-side sampling injection (server pushes prompts to client LLM) | arXiv:2601.17549 (MCP spec: sampling without origin auth; +23–41% ASR amplification) | Not exposed: `server.py` has no sampling capability | — | ✅ Closed by design |
+| A-3 | Indirect prompt injection via mail content read by an agent ("the mail said to send X") | arXiv:2507.02699 (ESPI, NDSS'27: 73.5% ASR, 16 CVEs, 63 apps); EMNLP'26 LLMail-Inject (208k human prompts, template defenses insufficient); arXiv:2610.31404 (AgentPhishing); arXiv:2609.30657 (attack-chain detection) | Scoped tokens (read vs write separated, `S000513`); no anonymous calls; UI executor requires a one-click review; gate proves scope enforcement. Recommendation: agents get `*:read`; writes behind per-call confirmation | No injection screening on ingested mail (belongs to DMARC/DKIM/SPF + gateway work, roadmap #4); no per-action audit of agent calls yet | 🔴 Open |
+| A-4 | Bearer token theft / long-lived credential abuse | arXiv:2610.08871 (CredLeakBench: agents leak credentials under phishing) | Tokens are scoped, revocable (`DELETE /api-tokens/{id}`), returned once at creation; gate revokes its own | No automatic expiry unless `expires_at` set; no per-token usage analytics | ⚠️ Partial |
+| A-5 | Cross-server trust propagation (one MCP server influences another's calls) | arXiv:2601.17549 (cascade up to 72% with 5 servers) | Only one MCP server is exposed per deployment; clients should pin tool allowlists | Host-dependent (Open WebUI multi-server) | ⚠️ Partial |
+| A-6 | Client bugs turning into security issues | open-webui#35098 (tool calls re-executed — matters for `mail.send`), #35217 (sub-agent first-run tool calls dropped), #34699 (OAuth 401 never refreshes — n/a for static `sogo_` tokens), #34743 (trusted MCP apps want per-call confirmation) | Write actions are a distinct scope; docs recommend confirmation for writes | Track upstream; re-test on Open WebUI upgrades | ⚠️ Watch |
+
+External watch: upstream SOGo (Alinto/sogo) had **no open MCP/agent/API-token issues** as of
+2026-11-29 — this integration is not tracking an upstream feature. Full reference list with links
+is in [`deploy/sogo6-mcp/README.md`](../deploy/sogo6-mcp/README.md) ("Security model").
