@@ -24,7 +24,7 @@
 # Cold build measured on vhrz2392 (12 jobs): ~20 min, peak ~8.5 GiB RSS for the
 # largest rustc. Without the next-solver RUSTFLAGS below the build never ends.
 {
-  # Path to an extracted fork tree (no .git). Pinned rev: fork main 82a4da8b0
+  # Path to an extracted fork tree (no .git). Pinned rev: fork main 297f97659
   # (branch rebase-v1.2.1 fast-forwarded to main) = fork merged with upstream
   # tag v1.2.1 (incl. the Cargo.lock fix).
   src ? ./src,
