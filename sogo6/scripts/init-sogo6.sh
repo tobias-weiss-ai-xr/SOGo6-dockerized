@@ -693,7 +693,7 @@ print_summary() {
     fi
     echo ""
     echo "Test users: testuser@${DOMAIN}, testadmin@${DOMAIN}, testuser2@${DOMAIN}"
-    echo "Password:   See init.ldif and README.md"
+    echo "Password:   seed-LDIF placeholder — set real passwords via secrets/sogo6.vault.env (manage-secrets.sh)"
     echo ""
 }
 

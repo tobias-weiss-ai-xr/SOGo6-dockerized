@@ -14,7 +14,7 @@ Proves, in order, with nothing but the stdlib:
 Run it against CI (compose, --profile agents) or a live box (nginx front door):
 
   MCP_URL=http://127.0.0.1:9000/mcp API_URL=http://127.0.0.1:5001/api/user/v1 \
-  GATE_USER=testuser@example.org USER_PASS=password123 python3 deploy/ci/mcp-gate.py
+  GATE_USER=testuser@example.org USER_PASS=$SEED_USER_PASS python3 deploy/ci/mcp-gate.py
 
 Defaults follow docker-compose.yaml. Exit 0 = all checks hold, 1 = a check
 failed, 2 = the stack is not reachable / login impossible.

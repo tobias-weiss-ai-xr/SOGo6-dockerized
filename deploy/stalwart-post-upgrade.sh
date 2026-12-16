@@ -33,8 +33,8 @@
 set -euo pipefail
 
 DOMAIN="${STALWART_DOMAIN:-example.org}"
-# Same derivation as the compose service (STALWART_RECOVERY_ADMIN: admin:${STALWART_SECRET:-…}).
-ADMIN="${STALWART_RECOVERY_ADMIN:-admin:${STALWART_SECRET:-eval_admin_2026}}"
+# Same derivation as the compose service (STALWART_RECOVERY_ADMIN: admin:${STALWART_SECRET:?…}).
+ADMIN="${STALWART_RECOVERY_ADMIN:-admin:${STALWART_SECRET:?STALWART_SECRET missing — set it in .env / secrets/sogo6.vault.env}}"
 CTR="${STALWART_CONTAINER:-sogo6-stalwart}"
 LDAP_URL="${LDAP_URL:-ldap://sogo6-ldap:389}"
 LDAP_BASE_DN="${LDAP_BASE_DN:-ou=users,dc=example,dc=org}"
@@ -229,15 +229,20 @@ docker inspect "$CTR" --format 'Health: {{.State.Health.Status}}'
 # image has bash. Prefer the server's own interpreter, then bash, then the host.
 IMAP_PROBE='import sys, imaplib
 im = imaplib.IMAP4(sys.argv[1], 143, timeout=10)
-typ, _ = im.login(sys.argv[2], "password123"); im.logout()
+typ, _ = im.login(sys.argv[2], sys.argv[3]); im.logout()
 print("LOGIN", typ); sys.exit(0 if typ == "OK" else 1)'
 echo "Verify clear-text IMAP login from the compose network (expect: LOGIN OK):"
+# Password is never hardcoded: SEED_USER_PASS comes from the vault-backed
+# seed step in CI (see .github/workflows/test.yml); set it manually otherwise.
+if [ -z "${SEED_USER_PASS:-}" ]; then
+  echo "FATAL: SEED_USER_PASS not set (export the testuser seed password from secrets/sogo6.vault.env)"; exit 1
+fi
 if docker exec sogo6-server test -x /venv/bin/python 2>/dev/null; then
-  printf %s "$IMAP_PROBE" | docker exec -i sogo6-server /venv/bin/python - "$CTR" "testuser@$DOMAIN"
+  printf %s "$IMAP_PROBE" | docker exec -i sogo6-server /venv/bin/python - "$CTR" "testuser@$DOMAIN" "$SEED_USER_PASS"
 elif docker exec sogo6-server sh -c 'command -v bash >/dev/null' 2>/dev/null; then
-  printf 'a1 LOGIN testuser@%s password123\r\na2 LOGOUT\r\n' "$DOMAIN" \
+  printf 'a1 LOGIN testuser@%s %s\r\na2 LOGOUT\r\n' "$DOMAIN" "$SEED_USER_PASS" \
     | docker exec -i -e IMAP_HOST="$CTR" sogo6-server bash -c 'exec 3<>/dev/tcp/$IMAP_HOST/143; cat >&3; timeout 5 cat <&3' | tr -d '\r' | grep -m1 '^a1 '
 else
-  python3 -c "$IMAP_PROBE" "${STALWART_IMAP_HOST:-127.0.0.1}" "testuser@$DOMAIN"
+  python3 -c "$IMAP_PROBE" "${STALWART_IMAP_HOST:-127.0.0.1}" "testuser@$DOMAIN" "$SEED_USER_PASS"
 fi || { echo "FATAL: clear-text IMAP login against $CTR failed (Imap.allowPlainTextAuth?)"; exit 1; }
 echo "Verify IMAPS: (printf 'a LOGIN user@%s pw\r\nb LIST \"\" \"*\"\r\n' \"$DOMAIN\") | openssl s_client -connect 127.0.0.1:20993 -quiet" # IMAPS port per compose

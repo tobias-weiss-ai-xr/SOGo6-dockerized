@@ -1,3 +1,10 @@
+# ── SEED FILE — NO REAL CREDENTIALS (security, 2026-12-16) ──
+# All userPassword values are placeholders. On first boot the osixia slapd
+# image seeds this LDIF, then CI gates / integration tests re-set each seed
+# user's password via ldapmodify using values injected from the sops store
+# (weissto--ansible secrets/production.enc.yaml -> sogo6.seed_users) — see
+# .github/workflows/test.yml. Do NOT put real passwords in this file.
+
 # Users container
 dn: ou=users,dc=example,dc=org
 objectClass: organizationalUnit
@@ -16,7 +23,7 @@ mail: testuser@example.org
 uidNumber: 5001
 gidNumber: 5001
 homeDirectory: /home/testuser
-userPassword: password123
+userPassword: CHANGE_ME_CI_SEED
 
 dn: uid=testadmin@example.org,ou=users,dc=example,dc=org
 objectClass: inetOrgPerson
@@ -30,7 +37,7 @@ mail: testadmin@example.org
 uidNumber: 5002
 gidNumber: 5002
 homeDirectory: /home/testadmin
-userPassword: password123
+userPassword: CHANGE_ME_CI_SEED
 
 dn: uid=testuser2@example.org,ou=users,dc=example,dc=org
 objectClass: inetOrgPerson
@@ -44,7 +51,7 @@ mail: testuser2@example.org
 uidNumber: 5003
 gidNumber: 5003
 homeDirectory: /home/testuser2
-userPassword: password123
+userPassword: CHANGE_ME_CI_SEED
 
 # ── Students ──
 dn: uid=maxmustermann@example.org,ou=users,dc=example,dc=org
@@ -59,7 +66,7 @@ mail: maxmustermann@example.org
 uidNumber: 2001
 gidNumber: 2001
 homeDirectory: /home/maxmustermann
-userPassword: UniMarburg2026!
+userPassword: CHANGE_ME_CI_SEED
 
 dn: uid=lisa.mayer@example.org,ou=users,dc=example,dc=org
 objectClass: inetOrgPerson
@@ -73,7 +80,7 @@ mail: lisa.mayer@example.org
 uidNumber: 2002
 gidNumber: 2002
 homeDirectory: /home/lisa.mayer
-userPassword: UniMarburg2026!
+userPassword: CHANGE_ME_CI_SEED
 
 # ── Professors ──
 dn: uid=klaus.schmidt@example.org,ou=users,dc=example,dc=org
@@ -88,7 +95,7 @@ mail: klaus.schmidt@example.org
 uidNumber: 3001
 gidNumber: 3001
 homeDirectory: /home/klaus.schmidt
-userPassword: ProfessorUni2026!
+userPassword: CHANGE_ME_CI_SEED
 
 dn: uid=sabine.weber@example.org,ou=users,dc=example,dc=org
 objectClass: inetOrgPerson
@@ -102,7 +109,7 @@ mail: sabine.weber@example.org
 uidNumber: 3002
 gidNumber: 3002
 homeDirectory: /home/sabine.weber
-userPassword: DeanUni2026!Secure
+userPassword: CHANGE_ME_CI_SEED
 
 # ── Staff ──
 dn: uid=sekretariat@example.org,ou=users,dc=example,dc=org
@@ -117,7 +124,7 @@ mail: sekretariat@example.org
 uidNumber: 4001
 gidNumber: 4001
 homeDirectory: /home/sekretariat
-userPassword: Sekretariat2026!
+userPassword: CHANGE_ME_CI_SEED
 
 dn: uid=bibliothek@example.org,ou=users,dc=example,dc=org
 objectClass: inetOrgPerson
@@ -131,7 +138,7 @@ mail: bibliothek@example.org
 uidNumber: 4002
 gidNumber: 4002
 homeDirectory: /home/bibliothek
-userPassword: LibraryUni2026!
+userPassword: CHANGE_ME_CI_SEED
 
 dn: uid=rektorat@example.org,ou=users,dc=example,dc=org
 objectClass: inetOrgPerson
@@ -145,7 +152,7 @@ mail: rektorat@example.org
 uidNumber: 4003
 gidNumber: 4003
 homeDirectory: /home/rektorat
-userPassword: Rektorat2026!Admin
+userPassword: CHANGE_ME_CI_SEED
 
 # ── System accounts ──
 # Sender of app-generated mail (password-reset ...). With SOGO_SMTP_USER/SOGO_SMTP_PASS
@@ -163,5 +170,5 @@ mail: noreply@example.org
 uidNumber: 5099
 gidNumber: 5099
 homeDirectory: /home/noreply
-userPassword: noreply123
+userPassword: CHANGE_ME_CI_SEED
 

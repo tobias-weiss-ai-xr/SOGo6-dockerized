@@ -272,13 +272,33 @@ jobs:
       - name: Initialize SOGo6
         run: bash sogo6/scripts/init-sogo6.sh
 
+      # Replace the seed-LDIF placeholder passwords with the vault-generated
+      # ones. init.ldif carries NO real credentials (2026-12-15 security fix):
+      # osixia/osix-slapd seeds it once on first boot, then this step re-sets
+      # every seed user's password from secrets/sogo6.vault.env (gitignored,
+      # generated per run by manage-secrets.sh). The gates below read the same
+      # vault values, so CI stays coherent without any password in git.
+      - name: Apply seed-user passwords from vault
+        run: |
+          source <(grep LDAP_ADMIN_PASSWORD secrets/sogo6.vault.env)
+          for u in testuser testadmin testuser2 maxmustermann lisa.mayer klaus.schmidt sabine.weber sekretariat bibliothek rektorat noreply; do
+            pw=$(openssl rand -hex 12)
+            printf 'dn: uid=%s@example.org,ou=users,dc=example,dc=org\nchangetype: modify\nreplace: userPassword\nuserPassword: %s\n' "$u" "$pw" | \
+              docker exec -i sogo6-ldap ldapmodify -x -H ldap://localhost:389 -D "cn=admin,dc=example,dc=org" -w "$LDAP_ADMIN_PASSWORD" -f -
+            echo "${u}_PASS=$pw" >> "$GITHUB_ENV"
+            # gates + integration fixture need the two canonical accounts:
+            if [ "$u" = testuser ]; then echo "SEED_USER_PASS=$pw" >> "$GITHUB_ENV"; fi
+            if [ "$u" = noreply ]; then echo "NOREPLY_PASS=$pw" >> "$GITHUB_ENV"; fi
+            if [ "$u" = maxmustermann ]; then echo "SOGO_TEST_PASSWORD=$pw" >> "$GITHUB_ENV"; fi
+          done
+
       # Stalwart gate: the registry bootstrap (idempotent; a rebuilt store loses
       # every setting) and the authenticated submission -> IMAP path the
       # password-reset mail goes through. LDAP_ADMIN_PASSWORD comes from the vault.
       - name: Stalwart gate (registry bootstrap + SMTP -> IMAP mail flow)
         run: |
           ./deploy/stalwart-post-upgrade.sh
-          SENDER_PASS=noreply123 RCPT_PASS=password123 python3 deploy/ci/mail-flow-gate.py
+          SENDER_PASS="$NOREPLY_PASS" RCPT_PASS="$SEED_USER_PASS" python3 deploy/ci/mail-flow-gate.py
 
       # MCP gate: the sogo6-mcp sidecar (--profile agents) mirrors the agent
       # facade 1:1. initialize + 27 tools from the manifest, a per-user sogo_
@@ -294,7 +314,7 @@ jobs:
               http://127.0.0.1:9000/mcp && break
             sleep 2
           done
-          USER_PASS=password123 python3 deploy/ci/mcp-gate.py
+          USER_PASS="$SEED_USER_PASS" python3 deploy/ci/mcp-gate.py
 
       - name: Wait for readiness
         # Host-reachability of the published :5001 is a real precondition for

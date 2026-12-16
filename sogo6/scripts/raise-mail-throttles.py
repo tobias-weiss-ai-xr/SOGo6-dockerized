@@ -38,9 +38,9 @@ import urllib.error
 import sys
 
 JMAP_URL = "http://sogo6-stalwart:8080/jmap"
-# matches STALWART_RECOVERY_ADMIN in docker-compose.yaml: admin:${STALWART_SECRET:-eval_admin_2026}
+# matches STALWART_RECOVERY_ADMIN in docker-compose.yaml (admin:${STALWART_SECRET:?…})
 ADMIN_USER = "admin"
-ADMIN_PASS = os.environ.get("STALWART_SECRET", "eval_admin_2026")
+ADMIN_PASS = os.environ["STALWART_SECRET"]  # required, no default (2026-12-15 security fix)
 
 THROTTLES = {
     "Sender IP throttle": {"count": 50, "period": 1000},  # 50/s

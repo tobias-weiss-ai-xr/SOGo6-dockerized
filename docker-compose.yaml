@@ -346,7 +346,7 @@ services:
       sogo6-redis:
         condition: service_healthy
     environment:
-      STALWART_RECOVERY_ADMIN: admin:${STALWART_SECRET:-eval_admin_2026}
+      STALWART_RECOVERY_ADMIN: admin:${STALWART_SECRET:?STALWART_SECRET missing — set it in .env / secrets/sogo6.vault.env}
       STALWART_HOSTNAME: mail.${LDAP_DOMAIN:-example.org}
       # ⚠️  Change in production — set STALWART_DB_PASSWORD env var
       STALWART_DB_PASSWORD: ${STALWART_DB_PASSWORD:-}

@@ -97,10 +97,11 @@ IMAP inside the compose network). Run the bootstrap after any Stalwart
 pin change, then prove the mail path:
 
 ```bash
-STALWART_RECOVERY_ADMIN=admin:${STALWART_SECRET:-eval_admin_2026} ./deploy/stalwart-post-upgrade.sh   # idempotent, re-runnable
+STALWART_RECOVERY_ADMIN=admin:$STALWART_SECRET ./deploy/stalwart-post-upgrade.sh   # idempotent, re-runnable
 SENDER_PASS=… RCPT_PASS=… python3 deploy/ci/mail-flow-gate.py   # SMTP auth -> IMAP INBOX
 ```
 
 The recovery admin must be derived exactly like the compose file does
-(`admin:${STALWART_SECRET:-eval_admin_2026}`); any other value yields a
+(`admin:${STALWART_SECRET:?…}` — STALWART_SECRET is required, generated into
+secrets/sogo6.vault.env by manage-secrets.sh); any other value yields a
 JMAP `401`. Failure modes A–D the script repairs are listed in its header.

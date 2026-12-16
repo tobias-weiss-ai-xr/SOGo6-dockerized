@@ -35,7 +35,7 @@ mail: mmustermann@example.org
 uidNumber: 2001
 gidNumber: 2001
 homeDirectory: /home/mmustermann
-userPassword: student123
+userPassword: CHANGE_ME_CI_SEED
 
 dn: uid=lmayer@example.org,ou=students,dc=example,dc=org
 objectClass: inetOrgPerson
@@ -49,7 +49,7 @@ mail: lmayer@example.org
 uidNumber: 2002
 gidNumber: 2002
 homeDirectory: /home/lmayer
-userPassword: student123
+userPassword: CHANGE_ME_CI_SEED
 
 # Professors
 dn: uid=schmidt@example.org,ou=professors,dc=example,dc=org
@@ -64,7 +64,7 @@ mail: schmidt@example.org
 uidNumber: 3001
 gidNumber: 3001
 homeDirectory: /home/schmidt
-userPassword: professor123
+userPassword: CHANGE_ME_CI_SEED
 
 dn: uid=dean@example.org,ou=professors,dc=example,dc=org
 objectClass: inetOrgPerson
@@ -78,7 +78,7 @@ mail: dean@example.org
 uidNumber: 3002
 gidNumber: 3002
 homeDirectory: /home/dean
-userPassword: dean123
+userPassword: CHANGE_ME_CI_SEED
 
 # Staff
 dn: uid=sekretariat@example.org,ou=staff,dc=example,dc=org
@@ -93,7 +93,7 @@ mail: sekretariat@example.org
 uidNumber: 4001
 gidNumber: 4001
 homeDirectory: /home/sekretariat
-userPassword: admin123
+userPassword: CHANGE_ME_CI_SEED
 
 dn: uid=bibliothek@example.org,ou=staff,dc=example,dc=org
 objectClass: inetOrgPerson
@@ -107,7 +107,7 @@ mail: bibliothek@example.org
 uidNumber: 4002
 gidNumber: 4002
 homeDirectory: /home/bibliothek
-userPassword: library123
+userPassword: CHANGE_ME_CI_SEED
 
 dn: uid=rektorat@example.org,ou=staff,dc=example,dc=org
 objectClass: inetOrgPerson
@@ -121,7 +121,7 @@ mail: rektorat@example.org
 uidNumber: 4003
 gidNumber: 4003
 homeDirectory: /home/rektorat
-userPassword: admin123
+userPassword: CHANGE_ME_CI_SEED
 LDIF
 
 # Add to LDAP
@@ -142,27 +142,32 @@ echo "Creating users in Stalwart via JMAP..."
 
 python3 << 'PYEOF'
 """Create Stalwart users by using the admin JMAP session."""
+import os
+import secrets as pysecrets
 import urllib.request
 import json
 import base64
 
-# Admin credentials
-creds = base64.b64encode(b'admin:eval_admin_2026').decode()
+# Admin credentials — STALWART_SECRET required, never hardcoded (2026-12-15)
+_sp = os.environ.get("STALWART_SECRET", "")
+if not _sp:
+    raise SystemExit("STALWART_SECRET missing — load secrets/sogo6.vault.env first")
+creds = base64.b64encode(f'admin:{_sp}'.encode()).decode()
 
 headers = {
     'Content-Type': 'application/json',
     'Authorization': f'Basic {creds}'
 }
 
-# Test users matching LDAP
+# Test users matching LDAP — passwords generated per run, printed below
 users = [
-    {"name": "Max Mustermann", "email": "mmustermann@example.org", "password": "student123"},
-    {"name": "Lisa Mayer", "email": "lmayer@example.org", "password": "student123"},
-    {"name": "Prof. Dr. Schmidt", "email": "schmidt@example.org", "password": "professor123"},
-    {"name": "Dean Informatics", "email": "dean@example.org", "password": "dean123"},
-    {"name": "Sekretariat", "email": "sekretariat@example.org", "password": "admin123"},
-    {"name": "Bibliothek", "email": "bibliothek@example.org", "password": "library123"},
-    {"name": "Rektorat", "email": "rektorat@example.org", "password": "admin123"},
+    {"name": "Max Mustermann", "email": "mmustermann@example.org", "password": pysecrets.token_urlsafe(18)},
+    {"name": "Lisa Mayer", "email": "lmayer@example.org", "password": pysecrets.token_urlsafe(18)},
+    {"name": "Prof. Dr. Schmidt", "email": "schmidt@example.org", "password": pysecrets.token_urlsafe(18)},
+    {"name": "Dean Informatics", "email": "dean@example.org", "password": pysecrets.token_urlsafe(18)},
+    {"name": "Sekretariat", "email": "sekretariat@example.org", "password": pysecrets.token_urlsafe(18)},
+    {"name": "Bibliothek", "email": "bibliothek@example.org", "password": pysecrets.token_urlsafe(18)},
+    {"name": "Rektorat", "email": "rektorat@example.org", "password": pysecrets.token_urlsafe(18)},
 ]
 
 # Try to create via JMAP Principal/set (may not work in community edition)
@@ -220,13 +225,5 @@ PYEOF
 
 echo ""
 echo "=== University Users Summary ==="
-echo "Students:"
-echo "  mmustermann@example.org / student123"
-echo "  lmayer@example.org / student123"
-echo "Professors:"
-echo "  schmidt@example.org / professor123"
-echo "  dean@example.org / dean123"
-echo "Staff:"
-echo "  sekretariat@example.org / admin123"
-echo "  bibliothek@example.org / library123"
-echo "  rektorat@example.org / admin123"
+echo "Passwords are generated per run — see the script output above for the"
+echo "one-time credential list (nothing is hardcoded since 2026-12-15)."
