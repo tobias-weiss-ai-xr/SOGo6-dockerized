@@ -107,12 +107,13 @@ Findings):
    via `S000513 "API Token Scope Insufficient"` on out-of-scope calls.
 
 2. **Per-call confirmation for writes.** Write actions require the MCP client
-   to set the `X-Confirm-Action` header (or `confirm` query/header) to a
-   truthy value. This is a client-side safety net: agents with read-only
-   tokens cannot invoke write actions even if they attempt to. The sidecar
-   forwards the header unchanged; the facade may choose to act on it. (This
-   matches the request in open-webui#34743: "per-call confirmation for
-   trusted MCP apps".)
+   to set the `X-Confirm-Action` header (or `x-confirm` / `confirm`) to the
+   action id (or `1`/`true`/`yes`). The sidecar REFUSES write-scope calls
+   without it before the facade is reached (`S000515`), so a write cannot
+   execute by accident — this matches the request in open-webui#34743:
+   "per-call confirmation for trusted MCP apps". Note: confirmation never
+   upgrades scope; a `*:read` token calling a write action still fails with
+   `S000513` from the facade.
 
 3. **Per-action audit logging.** Every tool call emits a log line to stderr
    (or to `SOGO_MCP_AUDIT_LOG` file if set):

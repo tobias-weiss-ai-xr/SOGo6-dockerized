@@ -108,6 +108,79 @@ class TestForwardErrors:
         assert result == {"error_code": "HTTP_502", "error_msg": "<html>bad gateway</html>"}
 
 
+class TestWriteGuard:
+    """Issue #21: read-only default, per-call confirmation, audit of refusals."""
+
+    @staticmethod
+    def _fake_client(monkeypatch, status=200, payload=None):
+        calls = []
+
+        class FakeResp:
+            def __init__(self):
+                self.status_code = status
+                self.text = json.dumps(payload or {"ok": True})
+
+            def json(self):
+                return payload or {"ok": True}
+
+        class FakeClient:
+            def __init__(self, timeout=None):
+                pass
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def request(self, method, url, **kwargs):
+                calls.append((method, url, kwargs))
+                return FakeResp()
+
+        monkeypatch.setattr(server.httpx, "Client", FakeClient)
+        return calls
+
+    def test_write_without_confirmation_refused(self, monkeypatch):
+        calls = self._fake_client(monkeypatch)
+        monkeypatch.setattr(
+            server, "get_http_headers", lambda **kw: {"authorization": "Bearer sogo_x"}
+        )
+        result = server._forward("POST", "/agent/mail/send", {}, "mail.send", "mail:send")
+        assert result["error_code"] == "S000515"
+        assert calls == []  # never reached the facade
+
+    def test_write_with_confirmation_executes(self, monkeypatch):
+        calls = self._fake_client(monkeypatch)
+        monkeypatch.setattr(
+            server,
+            "get_http_headers",
+            lambda **kw: {"authorization": "Bearer sogo_x", "x-confirm": "1"},
+        )
+        result = server._forward("POST", "/agent/mail/send", {}, "mail.send", "mail:send")
+        assert result == {"ok": True}
+        assert len(calls) == 1
+
+    def test_confirmation_header_accepted(self, monkeypatch):
+        calls = self._fake_client(monkeypatch)
+        monkeypatch.setattr(
+            server,
+            "get_http_headers",
+            lambda **kw: {"authorization": "Bearer sogo_x", "x-confirm-action": "mail.send"},
+        )
+        result = server._forward("POST", "/agent/mail/send", {}, "mail.send", "mail:send")
+        assert result == {"ok": True}
+        assert len(calls) == 1
+
+    def test_read_action_needs_no_confirmation(self, monkeypatch):
+        calls = self._fake_client(monkeypatch)
+        monkeypatch.setattr(
+            server, "get_http_headers", lambda **kw: {"authorization": "Bearer sogo_x"}
+        )
+        result = server._forward("GET", "/agent/mail/folders", {}, "mail.folders.list", "mail:read")
+        assert result == {"ok": True}
+        assert len(calls) == 1
+
+
 class TestLoadManifest:
     """Retry-failure and success paths of the manifest fetch."""
 

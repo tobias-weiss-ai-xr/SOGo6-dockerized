@@ -111,10 +111,26 @@ def _audit_log(action_name: str, user: str, timestamp: float, allowed: bool, rea
     print(log_entry, end="", file=sys.stderr)
 
 
-def _forward(method: str, path_template: str, payload: dict[str, Any], action_id: str = "") -> Any:
-    """Forward one call to the facade with the caller's bearer token and audit logging."""
+def _forward(
+    method: str,
+    path_template: str,
+    payload: dict[str, Any],
+    action_id: str = "",
+    scope: str = "read",
+) -> Any:
+    """Forward one call to the facade with the caller's bearer token and audit logging.
+
+    Enforcement model (issue #21):
+    - The facade is the security boundary: it enforces token scopes and answers
+      S000512/S000513. The sidecar adds a read-only default and per-call
+      confirmation so a write cannot execute without an explicit marker.
+    - Write actions (scope not read-only) require a per-call confirmation
+      header (X-Confirm-Action / x-confirm) matching the action id; without it
+      the call is refused BEFORE reaching the facade.
+    - Every call is audited (tool, token user, timestamp, allowed/denied).
+    """
     # get_http_headers strips credential headers unless explicitly included
-    headers = get_http_headers(include={"authorization"})
+    headers = get_http_headers(include={"authorization", "x-confirm-action", "x-confirm", "confirm"})
     auth = headers.get("authorization") or headers.get("Authorization")
     if not auth:
         return {"error_code": "S000208", "error_msg": "Missing bearer token (set the MCP Authorization header)"}
@@ -128,21 +144,34 @@ def _forward(method: str, path_template: str, payload: dict[str, Any], action_id
         token_part = auth[7:]
         user = token_part[:20] + "..." if len(token_part) > 20 else token_part
 
-    # Determine timestamp
     timestamp = time.time()
 
-    # Default to allowing; the facade enforces scopes
-    allowed = True
-    reason = ""
-
-    # Check for per-call confirmation header for write actions
-    # This is a client-side safety: write actions require an explicit confirmation flag
-    confirm_header = headers.get("x-confirm-action") or headers.get("X-Confirm-Action")
-    confirm_flag = headers.get("confirm") or headers.get("Confirm") or headers.get("x-confirm")
-    
-    # If we have action_id and scope info, we can check if this is a write action
-    # For now, we log all actions and let the facade enforce scope
-    # The confirmation check is a client-side guard
+    # Per-call confirmation for write actions (issue #21): a write scope alone
+    # is not enough — the caller must confirm this specific action per call.
+    confirm = (
+        headers.get("x-confirm-action")
+        or headers.get("X-Confirm-Action")
+        or headers.get("x-confirm")
+        or headers.get("confirm")
+        or ""
+    )
+    if _is_write_scope(scope):
+        confirmed = confirm.strip().lower() in {"1", "true", "yes", action_id.lower()}
+        if not confirmed:
+            _audit_log(
+                action_id or "unknown",
+                user,
+                timestamp,
+                False,
+                "write action refused: per-call confirmation required (set X-Confirm-Action)",
+            )
+            return {
+                "error_code": "S000515",
+                "error_msg": (
+                    f"Write action {action_id!r} requires per-call confirmation: "
+                    "set the X-Confirm-Action header (value: the action id, or 1/true/yes)."
+                ),
+            }
 
     url = f"{API_URL}{path_template}"
     with httpx.Client(timeout=30) as client:
@@ -150,7 +179,7 @@ def _forward(method: str, path_template: str, payload: dict[str, Any], action_id
             resp = client.request(method, url, json=payload or {}, headers=req_headers)
         else:
             resp = client.request(method, url, params=payload or {}, headers=req_headers)
-    
+
     # Log the action
     if resp.status_code == 200:
         allowed = True
@@ -162,9 +191,9 @@ def _forward(method: str, path_template: str, payload: dict[str, Any], action_id
             reason = body.get("error_msg", str(resp.status_code))
         except Exception:
             reason = str(resp.status_code)
-    
+
     _audit_log(action_id or "unknown", user, timestamp, allowed, reason)
-    
+
     try:
         return resp.json()
     except ValueError:
@@ -194,7 +223,13 @@ def _make_tool(method: str, template: str, path_params: list[str], action_id: st
     args = ", ".join([f"{p}: str" for p in path_params] + ["data: dict | None = None"])
     body = """    frame = dict(locals())
     supplied = {p: frame[p] for p in _path_params}
-    return _forward(_method, _substitute(_template, supplied), frame.get("data") or {}, _action_id)"""
+    return _forward(
+        _method,
+        _substitute(_template, supplied),
+        frame.get("data") or {},
+        _action_id,
+        _scope,
+    )"""
     src = f"def generated_tool({args}):\n{body}"
     namespace = {
         "_forward": _forward,
