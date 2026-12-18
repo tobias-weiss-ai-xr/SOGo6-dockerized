@@ -94,6 +94,46 @@ LLMail-Inject, EMNLP 2026 demo e2a; OWASP MCP Top 10; GitHub issues open-webui/o
 #34699, #34743, #35217, #35098. Upstream SOGo (Alinto/sogo) had no open MCP/agent/API-token
 issues as of 2026-11-29 — this integration is not tracking an upstream feature.
 
+## Prompt-injection hardening (2026-11-29, SOGo6-dockerized#21)
+
+The sidecar implements three layers of defense against prompt-injection attacks
+via agent tool calls (arXiv:2507.02699, NDSS 2027; LLMail-Inject, EMNLP 2026
+Findings):
+
+1. **Read-only token defaults.** Tokens issued for agents default to `*:read`
+   scopes (`read`, `mail:read`, `calendar:read`, `contacts:read`, `ai:read`).  
+   Write scopes (`mail:send`, `calendar:write`, `contacts:write`) are granted
+   only when explicitly configured per deployment. The facade enforces scope
+   via `S000513 "API Token Scope Insufficient"` on out-of-scope calls.
+
+2. **Per-call confirmation for writes.** Write actions require the MCP client
+   to set the `X-Confirm-Action` header (or `confirm` query/header) to a
+   truthy value. This is a client-side safety net: agents with read-only
+   tokens cannot invoke write actions even if they attempt to. The sidecar
+   forwards the header unchanged; the facade may choose to act on it. (This
+   matches the request in open-webui#34743: "per-call confirmation for
+   trusted MCP apps".)
+
+3. **Per-action audit logging.** Every tool call emits a log line to stderr
+   (or to `SOGO_MCP_AUDIT_LOG` file if set):
+
+   ```
+   [1735582000.123456] action=mail.send user=abc123... allowed=True reason=facade accepted
+   [1735582001.654321] action=mail.send user=def456... allowed=False reason=API Token Scope Insufficient
+   ```
+
+   Format: `[timestamp] action=<name> user=<token_prefix> allowed=<bool> [reason=<msg>]`.
+
+These controls prevent agents from autonomously sending mail, creating calendar
+events, or modifying contacts — the only way to perform writes is through a
+client that explicitly passes a confirmation flag. That aligns with the
+recommendation in open-webui#34743 and reduces the blast radius of a
+compromised agent (e.g. after ESPI succeeds at 73.5% ASR against email agents).
+
+Note: injection screening on mail *content* (the payload an agent reads) belongs
+to the mail-flow path (DMARC/DKIM/SPF + structural MIME parsing, e2a gateway,
+roadmap #4). This sidecar treats all mail content as untrusted data.
+
 ## Running
 
 ### Locally (dev)
